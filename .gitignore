@@ -1,0 +1,10 @@
+# Tools are cloned by setup.sh / setup-windows.ps1 (582 MB) - not stored here
+tools/
+# Dependencies and render output
+node_modules/
+out/
+.hyperframes/
+*.log
+# Test projects (re-creatable); only the starter project r3d is kept
+workspace/*
+!workspace/r3d/
