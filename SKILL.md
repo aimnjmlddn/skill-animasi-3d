@@ -11,6 +11,49 @@ container** (see `TEST_REPORT.md`). `$KIT` = the folder holding this SKILL.md
 If `$KIT/tools` is missing: Linux `bash $KIT/setup.sh`, Windows `powershell -ExecutionPolicy Bypass -File $KIT\setup-windows.ps1`.
 Repo: `github.com/aimnjmlddn/skill-animasi-3d` (private). After improving the kit, commit and push there.
 
+## Every video: the @lghomecare ending (REQUIRED, the user's standing rule)
+Every film made with this kit, whatever its story, carries the LG Home Care brand pack. Never skip it, never ask
+whether to add it; only its timing follows the film. Code: `$KIT/workspace/r3d/src/brand/` (`Ending.tsx`, `cues.ts`);
+assets: `$KIT/workspace/r3d/public/brand/` (`agent-photo.jpg`, `lg-subscribe.jpg`, `outro-vo.wav`). In a copied project
+keep both folders; in a non-Remotion tool (HyperFrames, motlab) rebuild the same look from `Ending.tsx`.
+**The pack is LOCAL ONLY** (on the user's PC; excluded in `.git/info/exclude`: the user's photo, phone number and voice
+never go into the repo, by the user's choice). Never `git add` it; if it is missing (cloud), ask the user for it.
+The agent's details live only in `Ending.tsx` (`AGENT`), not in this file.
+1. **Watermark** `<Watermark />`: "@lghomecare", small, top-left (60, 172), soft-light blended so it melts into the
+   scene: visible on close look, never loud. On every frame of the film.
+2. **Closing voice-over**: the film must end with *"saya boleh bantu uruskan dari A sampai Z. Jom follow saya sekarang
+   untuk lebih banyak tips dan info menarik."* If the user's VO already closes with its own "Jom follow ..." line, use
+   theirs. Otherwise append the user's recorded closing before transcribing:
+   `python scripts/add_outro.py voice.wav voice_full.wav --words words.json` (it skips when the closing is already
+   there), add its two printed lines as the last beats of SCRIPT.md, and make words.json from `voice_full.wav`.
+3. **Agent's card** `<AgentCard f at={cardIn} />`: photo, name, position, phone number (`AGENT` in `Ending.tsx`),
+   LG Subscribe logo; pops on "saya boleh bantu" and stays to the last frame (top 250..800).
+4. **Follow pop-up** `<FollowCard f at={followIn} click={click} />`: Instagram + TikTok marks, "FOLLOW KAMI
+   @lghomecare", a hand cursor taps FOLLOW on "sekarang" and the button turns to "Following"; under the card (836..1036).
+5. Frames: `const { cardIn, followIn, click } = outroCues(WORDS, FPS)` (`src/brand/cues.ts`) finds them in words.json.
+   Keep the closing shot clear of the cards (the character low in frame, under y 1050), subtitles (if any) use
+   `OUTRO_PHRASES`, and end the film 40 f after the last word so the closing chord rings out under the cards.
+6. Sound: pop on the card, pop on the follow pop-up, a swish as the hand comes in, a click + bright chime on
+   "Following"; the music lands its final chord after the last word (see `stories/jalan-3-13/audio/score.py`).
+Reference film with all of it: `workspace/r3d/src/videos/jalan/` + `stories/jalan-3-13/` (LG Subscribe promo).
+
+## New LG promo film: start from the lg-promo template (saves most of the tokens)
+The user fills `$KIT/BRIEF.md` (Malay form: VO, script or dialogue, voices, characters, sets, products, overlays,
+music, subtitles) and sends it with the VO in a NEW session. Then, in `workspace/r3d`:
+`node scripts/new_film.mjs <slug> <CompositionId>` copies the reference film (painted look, post chain, the street +
+bus stop and living-room sets, Aiman, subtitles, music/SFX score, brand ending), registers the composition, and makes
+`stories/<slug>/` (BRIEF.md, SCRIPT.md skeleton, placeholder words.json, `audio/score.py`, `audio/events.ts`).
+Rewrite only the film-specific parts: `story.ts` (PLAN, CAMS, events), `cast.ts` `stage()`, `Captions.tsx` PHRASES, the
+overlays in `Jalan.tsx`, new characters' outfits in `jalanfx.ts`; new sets only when the brief needs a place the two
+sets cannot play. Do not edit `src/videos/jalan` itself (it is the template) except to fix a bug.
+**Dialogue films**: SCRIPT.md gets a `Siapa` column (one speaker per line); the speaker of each word comes from its
+line, so talk/lip/expression drive the speaker and the listeners react. Voices, by the brief's choice: (1) real
+recordings, one file per voice or one mixed file split by the script's lines; (2) the user reads every part and each
+character's lines are pitch/formant-shifted per speaker span from words.json (librosa / ffmpeg, offline, cartoonish);
+(3) TTS (Microsoft ms-MY Osman / Yasmin + pitch for more characters, or ElevenLabs): the script text leaves the PC,
+say so first. The closing VO stays the user's own voice.
+Workflow: brief -> build -> stills + Studio preview -> one batch of fixes -> "boleh render" -> fx_gate + render_final.
+
 ## Which tool for which job
 
 | Job | Tool | Where | Notes |
