@@ -13,6 +13,8 @@ function Have($cmd) { return [bool](Get-Command $cmd -ErrorAction SilentlyContin
 function Refresh-Path {
   $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
+# Terminal lama mungkin belum nampak program yang baru dipasang (cth. Git), jadi muat semula PATH dulu.
+Refresh-Path
 
 # 1. Program asas (winget). Setiap satu dipasang hanya kalau belum ada.
 Step "1/7 Program asas: Git, Node.js, Python, ffmpeg, Chrome, ImageMagick"
@@ -81,10 +83,22 @@ else { New-Item -ItemType Junction -Path $link -Target $KIT | Out-Null; Write-Ho
 # 7. Ujian: satu still 3D, dan semakan GPU
 Step "7/7 Ujian render (CartoonTest frame 45)"
 Push-Location "$KIT\workspace\r3d"
+# PowerShell 5.1 + "Stop" menganggap apa-apa stderr dari program luar sebagai ralat; langkah ini guna "Continue".
+$ErrorActionPreference = "Continue"
 $t = Measure-Command { npx remotion still src/index.ts CartoonTest out/windows-test.png --frame=45 --log=error }
 Write-Host ("  still siap dalam {0:N1} s -> workspace\r3d\out\windows-test.png" -f $t.TotalSeconds)
-Write-Host "  Semakan GPU (cari 'WebGL: Hardware accelerated'):"
-npx remotion gpu 2>&1 | Select-String -Pattern "WebGL|Rasterization|Video Encode" | ForEach-Object { "    " + $_.Line.Trim() }
+# "npx remotion gpu" gagal pada Windows (chrome-headless-shell tak buka chrome://gpu -> net::ERR_FAILED),
+# jadi baca renderer WebGL terus dari browser render yang sama, dengan tetapan --gl dari remotion.config.ts.
+Write-Host "  Semakan GPU (renderer WebGL dalam render Remotion):"
+$probe = npx remotion still src/gpu-probe.tsx GpuProbe out/gpu-probe.png --log=verbose 2>&1 |
+  ForEach-Object { "$_" } | Select-String -CaseSensitive "GPU-PROBE webgl=(\w+) vendor=.*? renderer=(.*?)`"" | Select-Object -First 1
+if ($probe) {
+  $kind = $probe.Matches[0].Groups[1].Value; $renderer = $probe.Matches[0].Groups[2].Value
+  if ($kind -eq "hardware") { Write-Host "    WebGL: Hardware accelerated" -ForegroundColor Green }
+  else { Write-Warning "    WebGL: Software only (GPU tak digunakan)" }
+  Write-Host "    Renderer: $renderer"
+} else { Write-Warning "    Probe GPU tak berjaya baca renderer WebGL." }
+$ErrorActionPreference = "Stop"
 Pop-Location
 
 Write-Host "`nSiap. Buka sesi Claude Code baru dan taip /skill-animasi-3d" -ForegroundColor Green

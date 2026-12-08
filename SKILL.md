@@ -58,6 +58,8 @@ register it in `src/Root.tsx`, exactly as that skill says.
 1. **Platform:** read the table above first and use the right column.
 2. **Pin `@react-three/postprocessing@3.0.4`.** Newer versions render a *blank* canvas under Remotion with three 0.187
    (the rail template showed only the background until pinned). Check `npm ls postprocessing three @react-three/postprocessing`: one version each.
+   `stats-gl` (pulled in by drei) brings its own three 0.170 and fails the cartoon-3d-short FX gate: `workspace/r3d/package.json`
+   pins it with `"overrides": {"stats-gl": {"three": "$three"}}`; keep that override in any copied project.
 3. **Q — three.quarks:** the root of the particle group must be a `THREE.Scene`, otherwise `ParticleSystem.update`
    disposes itself and draws nothing. For frame-accurate renders rebuild the system per frame and step it
    `frame` times with `1/fps`; set `frustumCulled = false` on its objects.
