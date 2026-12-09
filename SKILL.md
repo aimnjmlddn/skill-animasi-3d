@@ -86,6 +86,19 @@ from him at fov 42-44, a medium shot with overlays beside him ~3.5 m at fov 47-5
 his side (he sits left, cards on the right x 560..1030). No screen glow card at phone height in a close shot (it sits
 on his face). The template's thumbs-up drawn as a raised fist read as scratching his head: hold it out at shoulder height.
 
+## The user's target look: motion + typography (STYLE_STUDY.md, from their 4 reference shorts)
+Read `$KIT/STYLE_STUDY.md` before designing captions, overlays or acting. It grows pass by pass; the rules so far:
+- Words as a **top-left headline** (V1/V3/V4), not only bottom subtitles: mixed faces on one baseline (small condensed
+  connectors, bold condensed caps keys, huge heavy colour punch words, bold serif italic for quoted speech), red =
+  pain, green = fix, one accent colour per film; a yellow highlighter bar wiped in AFTER a punch word.
+- **Calm motion**: each word fades in on its spoken frame in 2-4 f with a 2-4 px rise, no bounce/scale pop; the
+  sentence builds and stays, then the whole block fades out in ~3 f at the pause. (Our current easeOutBack pop is
+  busier than every reference: tone it down.)
+- One **persistent visual metaphor** per film that changes with the story; small UI chips pop next to the character
+  on the word that names them; counters (0/4 -> 4/4) and red stamps / X synced to words; the ending dims the frame
+  behind the FOLLOW card.
+- Characters are **never still** (idle sway + a prop that answers the motion) and act the big beats physically.
+
 ## Which tool for which job
 
 | Job | Tool | Where | Notes |
