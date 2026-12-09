@@ -7,7 +7,8 @@ It drives the brand ending (src/brand/Ending.tsx): the agent's card pops on "say
 
 Usage:
   python scripts/add_outro.py <voice.wav> <out.wav> [--words words.json] [--gap 0.4] [--force]
-  --words: a transcript of <voice.wav> (words_from_voice.py output); if it already has "Jom ... follow" near the end,
+  --words: a transcript of <voice.wav> (words_from_voice.py output; its <name>_raw.json, the raw recognition, is used
+           when it sits next to it); if it already has "Jom ... follow" near the end,
            nothing is appended (the film uses the user's own closing) unless --force
 Then add the two lines it prints as the last beats of SCRIPT.md and re-run words_from_voice.py on <out.wav>.
 """
@@ -41,7 +42,15 @@ def read(p):
 
 
 if a.words and not a.force:
-    ws = [w["w"].lower().strip(",.?!") for w in json.loads(Path(a.words).read_text(encoding="utf-8-sig"))]
+    # judge by what was HEARD: words.json is aligned to SCRIPT.md, and a SCRIPT.md that already lists the closing beats
+    # gives it (interpolated) "Jom follow" words the voice never said. Use the raw recognition when it is there.
+    wp = Path(a.words)
+    raw = wp.with_name(wp.stem + "_raw.json")
+    if raw.exists():
+        wp = raw
+    elif any(w.get("guess") for w in json.loads(wp.read_text(encoding="utf-8-sig"))[-25:]):
+        raise SystemExit(f"{a.words}: its last words are interpolated (guess): pass the raw recognition (<words>_raw.json)")
+    ws = [w["w"].lower().strip(",.?!") for w in json.loads(wp.read_text(encoding="utf-8-sig"))]
     tail = ws[-25:]
     if "jom" in tail and "follow" in tail:
         raise SystemExit("the voice already closes with 'Jom ... follow': not appended (use --force to append anyway)")

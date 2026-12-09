@@ -26,6 +26,9 @@ The agent's details live only in `Ending.tsx` (`AGENT`), not in this file.
    theirs. Otherwise append the user's recorded closing before transcribing:
    `python scripts/add_outro.py voice.wav voice_full.wav --words words.json` (it skips when the closing is already
    there), add its two printed lines as the last beats of SCRIPT.md, and make words.json from `voice_full.wav`.
+   Pass the transcript of the voice as it was HEARD: add_outro.py reads `words_raw.json` next to `--words` (a
+   words.json aligned to a SCRIPT.md that already lists the closing beats has interpolated "Jom follow" words and made
+   it skip wrongly on Hari 1). Ask the user once whether to add it when their VO has its own follow call but no "Jom follow".
 3. **Agent's card** `<AgentCard f at={cardIn} />`: photo, name, position, phone number (`AGENT` in `Ending.tsx`),
    LG Subscribe logo; pops on "saya boleh bantu" and stays to the last frame (top 250..800).
 4. **Follow pop-up** `<FollowCard f at={followIn} click={click} />`: Instagram + TikTok marks, "FOLLOW KAMI
@@ -35,14 +38,36 @@ The agent's details live only in `Ending.tsx` (`AGENT`), not in this file.
    `OUTRO_PHRASES`, and end the film 40 f after the last word so the closing chord rings out under the cards.
 6. Sound: pop on the card, pop on the follow pop-up, a swish as the hand comes in, a click + bright chime on
    "Following"; the music lands its final chord after the last word (see `stories/jalan-3-13/audio/score.py`).
-Reference film with all of it: `workspace/r3d/src/videos/jalan/` + `stories/jalan-3-13/` (LG Subscribe promo).
+Reference films with all of it: `workspace/r3d/src/videos/jalan/` + `stories/jalan-3-13/` (narrated LG Subscribe promo)
+and `src/videos/hari-1/` + `stories/hari-1/` ("Hari 1: Monolog Pengenalan Diri", Aiman talking to the lens). Both are
+LOCAL ONLY like the brand pack (the user's voice): `.git/info/exclude`, never `git add` them.
+
+## Every video: the VO sound (the user's choice, Hari 1, Dec 2026): a Shure dynamic mic, clean
+The user's VO is a phone recording (noise floor about -60 dBFS, only ~10 dB under speech in the pauses, room tone).
+After add_outro.py and words.json, polish it to a broadcast "Shure SM7B" sound with the noise taken out:
+`python scripts/vo_shure.py voice_dry.wav voice.wav --words words.json --ab out/<slug>/ab/vo_ab.wav`
+(keep the untouched voice as `voice_dry.wav`). It first gates the noise profiled from the VO's own pauses
+(`scripts/denoise_vo.py`: speech harmonics are protected, the speech level must not drop: check the 90th-percentile
+level before/after), then high-pass, warmth +2.5 dB @115 Hz, mud -2.5 dB @350 Hz, presence +3 dB @4.6 kHz, de-esser,
+3:1 compressor, a soft gate on the pauses, limiter. Length and timing stay identical. Send the user the A/B clip.
+Never compress before denoising (it lifts the noise ~5 dB). Sound changed after the final render: rebuild the mix
+(`score.py`) and remux it (`ffmpeg -i film.mp4 -i public/<slug>/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k
+-shortest -movflags +faststart out.mp4`): no re-render of the picture.
 
 ## New LG promo film: start from the lg-promo template (saves most of the tokens)
 The user fills `$KIT/BRIEF.md` (Malay form: VO, script or dialogue, voices, characters, sets, products, overlays,
 music, subtitles) and sends it with the VO in a NEW session. Then, in `workspace/r3d`:
-`node scripts/new_film.mjs <slug> <CompositionId>` copies the reference film (painted look, post chain, the street +
-bus stop and living-room sets, Aiman, subtitles, music/SFX score, brand ending), registers the composition, and makes
-`stories/<slug>/` (BRIEF.md, SCRIPT.md skeleton, placeholder words.json, `audio/score.py`, `audio/events.ts`).
+`node scripts/new_film.mjs <slug> <CompositionId> [--from jalan|hari-1]` copies a reference film (painted look, post
+chain, sets, Aiman, subtitles, music/SFX score, brand ending), registers the composition, and makes `stories/<slug>/`
+(BRIEF.md, SCRIPT.md skeleton, placeholder words.json, `audio/score.py`, `audio/events.ts`).
+- `--from jalan` (default): narrated; street + bus stop, living room with TV, sofa, air-con, washer, fridge.
+- `--from hari-1`: **Aiman talks to the lens** (the "Hari N" series): mouth on every word + head nods + hand gestures
+  (`talkAll`, `beatAt` in story.ts, `...talk` into every `stand()`), an EMPTY modern living room whose water purifier,
+  air-con, washer and fridge pop up one by one (`Parts.pops` groups scaled by `popAt` in world.ts), a kitchen set
+  `dapur` (navy counter, sink, hob + hood, LG countertop water purifier, fridge, pantry, dining table), arm pose
+  `"thumb"` (thumbs up), and overlays: top title for mute viewers, lanyard ID badge (LG Subscribe logo + "sah" tick),
+  promise chips, LG ThinQ phone screen, tips cards, a no-prices "Beli tunai VS LG Subscribe" comparison, FOLLOW /
+  KOMEN buttons at the bottom. Its score: calm no-drums intro for the problem, the groove lands on "Salam".
 Rewrite only the film-specific parts: `story.ts` (PLAN, CAMS, events), `cast.ts` `stage()`, `Captions.tsx` PHRASES, the
 overlays in `Jalan.tsx`, new characters' outfits in `jalanfx.ts`; new sets only when the brief needs a place the two
 sets cannot play. Do not edit `src/videos/jalan` itself (it is the template) except to fix a bug.
@@ -52,7 +77,14 @@ recordings, one file per voice or one mixed file split by the script's lines; (2
 character's lines are pitch/formant-shifted per speaker span from words.json (librosa / ffmpeg, offline, cartoonish);
 (3) TTS (Microsoft ms-MY Osman / Yasmin + pitch for more characters, or ElevenLabs): the script text leaves the PC,
 say so first. The closing VO stays the user's own voice.
-Workflow: brief -> build -> stills + Studio preview -> one batch of fixes -> "boleh render" -> fx_gate + render_final.
+Workflow: brief -> VO (add_outro, words.json, vo_shure) -> build -> stills + Studio preview -> one batch of fixes ->
+"boleh render" -> fx_gate + render_final (`--scale 1` = 1080x1920) -> copy to `D:\Claude Code\Done Video\`.
+Lessons from Hari 1: the film is as long as the recording (a 35-40 s brief with a 49 s VO + 7.7 s closing = 58 s):
+say so in the first preview, never speed the voice up unasked. The recording may differ from the written script:
+SCRIPT.md + captions follow what was SAID. Framing in 9:16: Aiman's card is ~1.8 m tall; a "close" shot is ~2.5-3 m
+from him at fov 42-44, a medium shot with overlays beside him ~3.5 m at fov 47-50 with the look point 0.4-0.5 m to
+his side (he sits left, cards on the right x 560..1030). No screen glow card at phone height in a close shot (it sits
+on his face). The template's thumbs-up drawn as a raised fist read as scratching his head: hold it out at shoulder height.
 
 ## Which tool for which job
 

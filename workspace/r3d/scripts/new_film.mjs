@@ -1,25 +1,33 @@
-// Start a new LG promo film from the "lg-promo" template (the finished reference film src/videos/jalan +
-// stories/jalan-3-13): same painted look, sets (street of terrace houses + bus stop, open-plan living room with TV,
+// Start a new LG promo film from the "lg-promo" template (a finished reference film: src/videos/jalan +
+// stories/jalan-3-13, or with --from hari-1 src/videos/hari-1 + stories/hari-1): same painted look, sets (street of terrace houses + bus stop, open-plan living room with TV,
 // air-con, washer, fridge, sofa), Aiman, post chain, subtitles, music/SFX engine and the @lghomecare ending.
-// usage: node scripts/new_film.mjs <slug> <CompositionId>     e.g. node scripts/new_film.mjs dapur-sejuk DapurShort
+// usage: node scripts/new_film.mjs <slug> <CompositionId> [--from <film>]   e.g. node scripts/new_film.mjs dapur-sejuk DapurShort
+//   --from jalan (default): "Jalan 3-13", a narrated film: street + bus stop, living room with TV and sofa
+//   --from hari-1: "Hari 1", Aiman TALKS to the lens (monologue: mouth + hands on every word), the empty living room
+//     whose four appliances pop up, the kitchen (counter, sink, hob + hood, LG water purifier, fridge), badge / chips /
+//     comparison / Follow-button overlays, thumbs-up pose. Best start for Aiman's "Hari N" talking series.
 // Then: put the VO in stories/<slug>/voice/, fill stories/<slug>/BRIEF.md, follow "Next" printed at the end.
 // The copy keeps Jalan's story as a placeholder (its words.json, shots, cast, captions) so it renders at once;
 // rewrite story.ts (PLAN, CAMS, events), cast.ts stage(), Captions.tsx PHRASES and the overlays in Jalan.tsx.
 import fs from "node:fs";
 import path from "node:path";
 
-const [slug, comp] = process.argv.slice(2);
+const argv = process.argv.slice(2), fi = argv.indexOf("--from");
+const from = fi >= 0 ? argv.splice(fi, 2)[1] : "jalan";
+const [slug, comp] = argv;
+const FROM = { jalan: { code: "src/videos/jalan", story: "stories/jalan-3-13", slug: "jalan-3-13" }, "hari-1": { code: "src/videos/hari-1", story: "stories/hari-1", slug: "hari-1" } }[from];
+if (!FROM) { console.error(`--from: jalan or hari-1`); process.exit(2); }
 if (!slug || !comp || !/^[a-z0-9-]+$/.test(slug) || !/^[A-Z][A-Za-z0-9]+$/.test(comp)) {
   console.error("usage: node scripts/new_film.mjs <slug a-z0-9-> <CompositionId PascalCase>"); process.exit(2);
 }
 const R = path.resolve(".");
-const SRC = { code: "src/videos/jalan", story: "stories/jalan-3-13" };
+const SRC = { code: FROM.code, story: FROM.story };
 const DST = { code: `src/videos/${slug}`, story: `stories/${slug}`, pub: `public/${slug}` };
 for (const p of [DST.code, DST.story]) if (fs.existsSync(p)) { console.error(`${p} exists: pick another slug`); process.exit(1); }
 for (const p of [SRC.code, SRC.story, "src/brand/Ending.tsx", "public/brand/outro-vo.wav"]) if (!fs.existsSync(p)) { console.error(`template missing: ${p}`); process.exit(1); }
 
-const fix = (s) => s.replaceAll("stories/jalan-3-13", `stories/${slug}`).replaceAll("jalan-3-13/", `${slug}/`)
-  .replaceAll('"jalan-3-13"', `"${slug}"`).replaceAll("scripts/jalan_events.ts", `stories/${slug}/audio/events.ts`);
+const fix = (s) => s.replaceAll(`stories/${FROM.slug}`, `stories/${slug}`).replaceAll(`${FROM.slug}/`, `${slug}/`)
+  .replaceAll(`"${FROM.slug}"`, `"${slug}"`).replaceAll("scripts/jalan_events.ts", `stories/${slug}/audio/events.ts`);
 const copyDir = (a, b, filter = () => true) => {
   fs.mkdirSync(b, { recursive: true });
   for (const e of fs.readdirSync(a, { withFileTypes: true })) {
@@ -38,8 +46,10 @@ fs.mkdirSync(`${DST.story}/voice`, { recursive: true });
 fs.copyFileSync(`${SRC.story}/voice/words.json`, `${DST.story}/voice/words.json`);
 fs.mkdirSync(`${DST.story}/audio`, { recursive: true });
 fs.writeFileSync(`${DST.story}/audio/score.py`, fix(fs.readFileSync(`${SRC.story}/audio/score.py`, "utf8")));
-fs.writeFileSync(`${DST.story}/audio/events.ts`, fix(fs.readFileSync("scripts/jalan_events.ts", "utf8"))
+const evSrc = fs.existsSync(`${SRC.story}/audio/events.ts`) ? `${SRC.story}/audio/events.ts` : "scripts/jalan_events.ts";
+fs.writeFileSync(`${DST.story}/audio/events.ts`, fix(fs.readFileSync(evSrc, "utf8"))
   .replace('"../src/videos/jalan/story"', `"../../../src/videos/${slug}/story"`)
+  .replace(`"../../../src/videos/${FROM.slug}/story"`, `"../../../src/videos/${slug}/story"`)
   .replace(/^\/\/ Build \+ run:.*$/m, `// Build + run: npx esbuild stories/${slug}/audio/events.ts --bundle --platform=node --format=esm --outfile=out/${slug}/events.mjs; node out/${slug}/events.mjs > stories/${slug}/events.json`));
 if (fs.existsSync("../../BRIEF.md")) fs.copyFileSync("../../BRIEF.md", `${DST.story}/BRIEF.md`);
 fs.writeFileSync(`${DST.story}/SCRIPT.md`, `# "${slug}" — skrip v1 DRAF (${new Date().toISOString().slice(0, 10)})
@@ -56,7 +66,7 @@ Ending: kad perkenalan + popup follow @lghomecare + watermark (WAJIB, src/brand/
 | n | Ajakan | AIMAN | Jom follow saya sekarang untuk lebih banyak tips dan info menarik. | Popup follow, tangan tekan FOLLOW. |
 `);
 fs.mkdirSync(DST.pub, { recursive: true });
-if (fs.existsSync("public/jalan-3-13/mix.wav")) fs.copyFileSync("public/jalan-3-13/mix.wav", `${DST.pub}/mix.wav`); // placeholder sound
+if (fs.existsSync(`public/${FROM.slug}/mix.wav`)) fs.copyFileSync(`public/${FROM.slug}/mix.wav`, `${DST.pub}/mix.wav`); // placeholder sound
 
 // 3. register the composition
 const rootP = "src/Root.tsx";
@@ -69,8 +79,8 @@ fs.writeFileSync(rootP, root);
 
 console.log(`new film "${slug}" -> composition ${comp}
   ${DST.code}/      (copy of the reference film: sets, Aiman, post chain, subtitles, brand ending)
-  ${DST.story}/     BRIEF.md, SCRIPT.md, voice/words.json (PLACEHOLDER = Jalan's), audio/score.py + events.ts
-  ${DST.pub}/       mix.wav (PLACEHOLDER = Jalan's)
+  ${DST.story}/     BRIEF.md, SCRIPT.md, voice/words.json (PLACEHOLDER = the source film's), audio/score.py + events.ts
+  ${DST.pub}/       mix.wav (PLACEHOLDER = the source film's)
 Next:
   1. VO -> ${DST.story}/voice/voice.wav (48 kHz mono 16-bit); python scripts/add_outro.py ... if it has no "Jom follow" closing
   2. SCRIPT.md table from the brief; words.json with words_from_voice.py (cartoon-3d-short templates/scripts)
