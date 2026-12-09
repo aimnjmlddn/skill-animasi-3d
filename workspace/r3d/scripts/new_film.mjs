@@ -1,7 +1,7 @@
 // Start a new LG promo film from the "lg-promo" template (a finished reference film: src/videos/jalan +
 // stories/jalan-3-13, or with --from hari-1 src/videos/hari-1 + stories/hari-1): same painted look, sets (street of terrace houses + bus stop, open-plan living room with TV,
 // air-con, washer, fridge, sofa), Aiman, post chain, subtitles, music/SFX engine and the @lghomecare ending.
-// usage: node scripts/new_film.mjs <slug> <CompositionId> [--from <film>]   e.g. node scripts/new_film.mjs dapur-sejuk DapurShort
+// usage: node scripts/new_film.mjs <slug> <CompositionId> [--from <film>] [--no-headline]   e.g. node scripts/new_film.mjs dapur-sejuk DapurShort
 //   --from jalan (default): "Jalan 3-13", a narrated film: street + bus stop, living room with TV and sofa
 //   --from hari-1: "Hari 1", Aiman TALKS to the lens (monologue: mouth + hands on every word), the empty living room
 //     whose four appliances pop up, the kitchen (counter, sink, hob + hood, LG water purifier, fridge), badge / chips /
@@ -11,8 +11,9 @@
 // rewrite story.ts (PLAN, CAMS, events), cast.ts stage(), Captions.tsx PHRASES and the overlays in Jalan.tsx.
 import fs from "node:fs";
 import path from "node:path";
+import { addHeadline } from "./add_headline.mjs";
 
-const argv = process.argv.slice(2), fi = argv.indexOf("--from");
+const argv0 = process.argv.slice(2), noHead = argv0.includes("--no-headline"), argv = argv0.filter((a) => a !== "--no-headline"), fi = argv.indexOf("--from");
 const from = fi >= 0 ? argv.splice(fi, 2)[1] : "jalan";
 const [slug, comp] = argv;
 const FROM = { jalan: { code: "src/videos/jalan", story: "stories/jalan-3-13", slug: "jalan-3-13" }, "hari-1": { code: "src/videos/hari-1", story: "stories/hari-1", slug: "hari-1" } }[from];
@@ -39,8 +40,9 @@ const copyDir = (a, b, filter = () => true) => {
   }
 };
 
-// 1. code
+// 1. code (+ the standard top-left headline captions, src/lib/Headline.tsx; --no-headline keeps the old bottom subtitles only)
 copyDir(SRC.code, DST.code);
+if (!noHead) addHeadline(slug);
 // 2. story folder: placeholder words.json (Jalan's, so the copy renders now), the score, the events exporter, BRIEF + SCRIPT
 fs.mkdirSync(`${DST.story}/voice`, { recursive: true });
 fs.copyFileSync(`${SRC.story}/voice/words.json`, `${DST.story}/voice/words.json`);
@@ -84,6 +86,7 @@ console.log(`new film "${slug}" -> composition ${comp}
 Next:
   1. VO -> ${DST.story}/voice/voice.wav (48 kHz mono 16-bit); python scripts/add_outro.py ... if it has no "Jom follow" closing
   2. SCRIPT.md table from the brief; words.json with words_from_voice.py (cartoon-3d-short templates/scripts)
-  3. rewrite story.ts PLAN/CAMS/events, cast.ts stage(), Captions.tsx PHRASES, overlays in Jalan.tsx
+  3. rewrite story.ts PLAN/CAMS/events, cast.ts stage(), headline.ts BLOCKS (styled, from "auto"), Captions.tsx PHRASES
+     (only the brand closing shows at the bottom), overlays in Jalan.tsx (keep the top 236..640 for the headline)
   4. stills -> preview in Studio -> (user: "boleh render") -> fx_gate.mjs + render_final.mjs --scale 1
   5. events.json (audio/events.ts) -> python ${DST.story}/audio/score.py`);

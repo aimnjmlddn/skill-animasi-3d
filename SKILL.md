@@ -68,8 +68,8 @@ chain, sets, Aiman, subtitles, music/SFX score, brand ending), registers the com
   `"thumb"` (thumbs up), and overlays: top title for mute viewers, lanyard ID badge (LG Subscribe logo + "sah" tick),
   promise chips, LG ThinQ phone screen, tips cards, a no-prices "Beli tunai VS LG Subscribe" comparison, FOLLOW /
   KOMEN buttons at the bottom. Its score: calm no-drums intro for the problem, the groove lands on "Salam".
-Rewrite only the film-specific parts: `story.ts` (PLAN, CAMS, events), `cast.ts` `stage()`, `Captions.tsx` PHRASES, the
-overlays in `Jalan.tsx`, new characters' outfits in `jalanfx.ts`; new sets only when the brief needs a place the two
+Rewrite only the film-specific parts: `story.ts` (PLAN, CAMS, events), `cast.ts` `stage()`, `headline.ts` BLOCKS,
+`Captions.tsx` PHRASES (only the brand closing shows at the bottom now), the overlays in `Jalan.tsx`, new characters' outfits in `jalanfx.ts`; new sets only when the brief needs a place the two
 sets cannot play. Do not edit `src/videos/jalan` itself (it is the template) except to fix a bug.
 **Dialogue films**: SCRIPT.md gets a `Siapa` column (one speaker per line); the speaker of each word comes from its
 line, so talk/lip/expression drive the speaker and the listeners react. Voices, by the brief's choice: (1) real
@@ -87,6 +87,16 @@ his side (he sits left, cards on the right x 560..1030). No screen glow card at 
 on his face). The template's thumbs-up drawn as a raised fist read as scratching his head: hold it out at shoulder height.
 
 ## The user's target look: motion + typography (STYLE_STUDY.md, from their 4 reference shorts)
+**STANDARD captions = the top-left HEADLINE** (the user's choice, 2026-12-10): `src/lib/Headline.tsx` (in the repo),
+put into every new film by `new_film.mjs` (`--no-headline` to skip; an older film: `node scripts/add_headline.mjs <slug>`).
+The film's `src/videos/<slug>/headline.ts` holds `BLOCKS`: one token per spoken word up to the brand closing, `" / "`
+breaks a line, prefix = style: none base · `^` KEY caps · `!` red punch (the pain) · `+` green punch (the fix) · `&` blue
+· `@` LG red · `_` serif-italic quote · `=` yellow highlighter. It starts as `"auto"` (plain draft cut at punctuation):
+ALWAYS rewrite it styled, 2-3 lines a block, 1-2 punch words a block, short lines (each line auto-shrinks to 800 px).
+A stale list (VO re-cut) throws naming the word. While it is on: a paper band calms the top and the 3D picture sits
+190 px lower (`headShift` -> `cam.setViewOffset`, rails untouched): keep overlays out of the top 236..640 and the
+character's head under ~y 650; the brand closing lines go back to the bottom subtitles under the agent's card.
+Example of a styled list: `src/videos/hari-1h/headline.ts` (local).
 Read `$KIT/STYLE_STUDY.md` before designing captions, overlays or acting. It grows pass by pass; the rules so far:
 - Words as a **top-left headline** (V1/V3/V4), not only bottom subtitles: mixed faces on one baseline (small condensed
   connectors, bold condensed caps keys, huge heavy colour punch words, bold serif italic for quoted speech), red =
