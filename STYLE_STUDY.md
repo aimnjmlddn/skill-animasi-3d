@@ -88,6 +88,18 @@ Notes describe technique only; never copy their characters, art, logos or wordin
 4. **Counters** synced to words, red stamps / X for "don't", a dimmed frame behind the ending cards.
 5. **Never-still characters**: an idle sway + a prop that answers his motion (phone, the badge on its lanyard).
 
+## Prototype 1 (2026-12-10): `Headline.tsx` on Hari 1 (sandbox film `hari-1h`, local only)
+- `src/videos/hari-1h/Headline.tsx`: BLOCKS of tokens, one per spoken word, " / " = line break, prefix = style
+  (^ key, ! red, + green, & blue, @ LG red, _ quote, = highlighter). Each line auto-shrinks to fit 800 px. A block stays
+  until the next starts (hard replace when it follows straight on), else fades out 4 f, at most 30 f after its last word.
+  Fonts are system fonts (Bahnschrift condensed, Segoe UI Black, Georgia bold italic): no font files to ship.
+- Calm top: a paper band (rgba(247,244,238) 0.86 -> 0.74 at 520 px -> 0 at 820 px) while the headline is on, and the
+  3D picture slides 190 px down with `cam.setViewOffset(1080,1920,0,-190,1080,1920)` (no camera rail edits; eases back
+  over 24 f when the headline ends). Overlays on the right moved down (badge card 660, chips 700/840, compare 990).
+- The bottom subtitles only come back for the brand closing lines (under the agent's card).
+- Measured in the draft: pale -> full in 3 f, matches V1/V4. Waiting for the user's verdict before it goes into the
+  lg-promo template.
+
 ## Next passes (to do)
 - Measure exact frame counts per word entry at 60 fps on V3/V4 (single-frame strips) and the highlighter timing.
 - Study V1's rope + fall timing frame by frame (anticipation, fall, recovery) and V4's presenter gestures.
