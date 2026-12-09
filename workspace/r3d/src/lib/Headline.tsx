@@ -10,20 +10,20 @@
 //   export const HL = makeHeadline(WORDS, [ "Nak ^LENGKAPKAN / =barang =elektrik / di rumah,", ... ]);
 // one token per spoken word in order (checked against words.json: a stale block list throws), " / " breaks the line;
 // prefix = style: (none) base · ^ key · ! punch red (the pain) · + punch green (the fix) · & punch blue · @ LG red ·
-// _ quote · = highlight. "auto" instead of the list: blocks cut at punctuation / pauses, the longest word as key: a
+// _ quote · = highlight · ~ hidden (counted, not shown: words said under the opening title). "auto" instead of the list: blocks cut at punctuation / pauses, the longest word as key: a
 // first draft to replace with the styled list.
 import React from "react";
 
 export type Word = { w: string; s: number; e: number };
-type Sty = "base" | "key" | "red" | "green" | "blue" | "lg" | "quote" | "hl";
+type Sty = "base" | "key" | "red" | "green" | "blue" | "lg" | "quote" | "hl" | "hide";
 type Tok = { text: string; sty: Sty; s: number };
 type Block = { lines: { toks: Tok[]; k: number }[]; a: number; b: number; cut: boolean };
 export type HeadlineData = { list: Block[]; end: number; words: number };
 
-const PREFIX: Record<string, Sty> = { "^": "key", "!": "red", "+": "green", "&": "blue", "@": "lg", "_": "quote", "=": "hl" };
+const PREFIX: Record<string, Sty> = { "^": "key", "!": "red", "+": "green", "&": "blue", "@": "lg", "_": "quote", "=": "hl", "~": "hide" };
 /** font size (px) and a rough glyph width factor (for fitting a line into MAXW) */
-const SIZE: Record<Sty, number> = { base: 56, key: 84, red: 124, green: 124, blue: 116, lg: 108, quote: 96, hl: 104 };
-const WIDTH: Record<Sty, number> = { base: 0.44, key: 0.47, red: 0.7, green: 0.7, blue: 0.7, lg: 0.7, quote: 0.5, hl: 0.62 };
+const SIZE: Record<Sty, number> = { base: 56, key: 84, red: 124, green: 124, blue: 116, lg: 108, quote: 96, hl: 104, hide: 0 };
+const WIDTH: Record<Sty, number> = { base: 0.44, key: 0.47, red: 0.7, green: 0.7, blue: 0.7, lg: 0.7, quote: 0.5, hl: 0.62, hide: 0 };
 const MAXW = 800, GAP = 16;
 export const HEAD_SHIFT = 190;
 const bare = (w: string) => w.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -74,10 +74,12 @@ export const makeHeadline = (WORDS: Word[], blocks: string[] | "auto", fps = 30)
         if (bare(text) !== bare(spoken[i].w)) throw new Error(`headline: token ${i} "${text}" but the voice says "${spoken[i].w}": update the blocks to words.json`);
         return { text, sty, s: wf[i++].s };
       });
-      const w = toks.reduce((acc, t) => acc + t.text.length * SIZE[t.sty] * WIDTH[t.sty], 0) + GAP * (toks.length - 1);
-      return { toks, k: Math.min(1, MAXW / w) };
-    });
-    list.push({ lines, a: wf[i0].s - 2, b: wf[i - 1].e, cut: false });
+      const shown = toks.filter((t) => t.sty !== "hide");
+      const w = shown.reduce((acc, t) => acc + t.text.length * SIZE[t.sty] * WIDTH[t.sty], 0) + GAP * (shown.length - 1);
+      return { toks: shown, k: Math.min(1, MAXW / Math.max(1, w)) };
+    }).filter((ln) => ln.toks.length);
+    if (lines.length) list.push({ lines, a: lines[0].toks[0].s - 2, b: wf[i - 1].e, cut: false });
+    void i0;
   }
   if (i !== spoken.length) throw new Error(`headline: ${i} tokens for ${spoken.length} spoken words; next word "${spoken[i]?.w}"`);
   // a block stays until the next one begins (a hard replace when it follows straight on), at most 30 f after its last word
@@ -104,7 +106,7 @@ export const HeadlinePaper: React.FC<{ hl: HeadlineData; f: number }> = ({ hl, f
   );
 
 const INKC = "#1d2433";
-const COL: Record<Sty, string> = { base: "#3a3f4b", key: INKC, red: "#d2372c", green: "#23955a", blue: "#2f6fd0", lg: "#a50034", quote: INKC, hl: INKC };
+const COL: Record<Sty, string> = { base: "#3a3f4b", key: INKC, red: "#d2372c", green: "#23955a", blue: "#2f6fd0", lg: "#a50034", quote: INKC, hl: INKC, hide: INKC };
 const HEAVY = "'Segoe UI Black', 'Arial Black', sans-serif", COND = "Bahnschrift, 'Segoe UI', sans-serif";
 const FAMILY: Record<Sty, React.CSSProperties> = {
   base: { fontFamily: COND, fontStretch: "condensed", fontWeight: 600 },
@@ -115,6 +117,7 @@ const FAMILY: Record<Sty, React.CSSProperties> = {
   lg: { fontFamily: HEAVY, fontWeight: 900, letterSpacing: -2 },
   quote: { fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontWeight: 700, letterSpacing: -1 },
   hl: { fontFamily: "'Segoe UI', sans-serif", fontWeight: 800, letterSpacing: -1.5 },
+  hide: {},
 };
 /** a soft light halo so the dark type reads over the 3D wall (no outline: the references are flat) */
 const HALO = "0 0 22px rgba(255,255,255,0.7), 0 0 6px rgba(255,255,255,0.6)";

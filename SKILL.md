@@ -53,6 +53,12 @@ level before/after), then high-pass, warmth +2.5 dB @115 Hz, mud -2.5 dB @350 Hz
 Never compress before denoising (it lifts the noise ~5 dB). Sound changed after the final render: rebuild the mix
 (`score.py`) and remux it (`ffmpeg -i film.mp4 -i public/<slug>/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k
 -shortest -movflags +faststart out.mp4`): no re-render of the picture.
+**Cutting the VO is allowed** (the user's standing OK, Hari 2): drop retakes, shorten long pauses, set the pause where
+the speaker changes. Before add_outro: `python scripts/vo_retime.py voice_raw.wav dry.wav --words words_raw.json
+--drop a-b --who ALI:0-17,AIMAN:18-91,... --change 0.4 --max 0.38 [--after i:0.6] [--voice ALI:2:1.05]` (`--map` first:
+prints the silences, speakers and planned edits). Cuts only inside silences, 10 ms crossfades, room tone for padding.
+Then re-transcribe the result and read it back: every word must still be there (a retake shows as a repeated line in
+the first transcript: drop the FIRST take). Brief length is a guide; the recording's pace decides.
 
 ## New LG promo film: start from the lg-promo template (saves most of the tokens)
 The user fills `$KIT/BRIEF.md` (Malay form: VO, script or dialogue, voices, characters, sets, products, overlays,
@@ -71,7 +77,10 @@ chain, sets, Aiman, subtitles, music/SFX score, brand ending), registers the com
 Rewrite only the film-specific parts: `story.ts` (PLAN, CAMS, events), `cast.ts` `stage()`, `headline.ts` BLOCKS,
 `Captions.tsx` PHRASES (only the brand closing shows at the bottom now), the overlays in `Jalan.tsx`, new characters' outfits in `jalanfx.ts`; new sets only when the brief needs a place the two
 sets cannot play. Do not edit `src/videos/jalan` itself (it is the template) except to fix a bug.
-**Dialogue films**: SCRIPT.md gets a `Siapa` column (one speaker per line); the speaker of each word comes from its
+**Dialogue films**: SCRIPT.md gets a `Siapa` column AFTER `Narasi` (`| # | Beat | Narasi | Siapa | Gambar |`:
+words_from_voice.py reads the 3rd column), one speaker per line; `story.ts` `SPEAKER` maps line -> speaker and
+`talkOf(who, f)` gives each person their own lips and talk drive (the listener gets none: give them a look at the
+speaker and a reaction on the big words). Example: `src/videos/hari-2` (Ali + Aiman, local). the speaker of each word comes from its
 line, so talk/lip/expression drive the speaker and the listeners react. Voices, by the brief's choice: (1) real
 recordings, one file per voice or one mixed file split by the script's lines; (2) the user reads every part and each
 character's lines are pitch/formant-shifted per speaker span from words.json (librosa / ffmpeg, offline, cartoonish);
@@ -97,6 +106,8 @@ A stale list (VO re-cut) throws naming the word. While it is on: a paper band ca
 190 px lower (`headShift` -> `cam.setViewOffset`, rails untouched): keep overlays out of the top 236..640 and the
 character's head under ~y 650; the brand closing lines go back to the bottom subtitles under the agent's card.
 Example of a styled list: `src/videos/hari-1h/headline.ts` (local).
+`~` hides a token (counted, not drawn): use it for the words said under an opening title shown in the headline's place
+(the brief's "teks atas skrin 3 s pertama"); the title itself is a small overlay in the same style (hari-2 `TopTitle`).
 Read `$KIT/STYLE_STUDY.md` before designing captions, overlays or acting. It grows pass by pass; the rules so far:
 - Words as a **top-left headline** (V1/V3/V4), not only bottom subtitles: mixed faces on one baseline (small condensed
   connectors, bold condensed caps keys, huge heavy colour punch words, bold serif italic for quoted speech), red =

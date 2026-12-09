@@ -48,6 +48,18 @@ export const HL = makeHeadline(WORDS as Word[], BLOCKS);
   for (const [a, b] of moves) if (jal.includes(a)) { jal = jal.replace(a, b); moved++; }
   write(J, jal, RJ.crlf);
 
+  // Captions.tsx: the bottom subtitles now only carry the brand closing: keep its phrases from "saya boleh bantu" on
+  // and start counting words at the closing (HL.words)
+  const CP = `${dir}/Captions.tsx`, RC = read(CP);
+  let cap = RC.t;
+  const m = cap.match(/const PHRASES = \[\n([\s\S]*?)\n\];/), k = m ? m[1].split("\n").findIndex((l) => l.includes('"saya boleh bantu')) : -1;
+  if (m && k >= 0 && cap.includes("  let i = 0;")) {
+    cap = cap.replace(m[0], `const PHRASES = [ // the brand closing only: the headline (headline.ts) carries everything before it\n${m[1].split("\n").slice(k).join("\n")}\n];`)
+      .replace("  let i = 0;", "  let i = HL.words; // the words before the closing are the headline's")
+      .replace(/(import WORDS from [^\n]+\n)/, `$1import { HL } from "./headline";\n`);
+    write(CP, cap, RC.crlf);
+  } else log("add_headline: Captions.tsx not trimmed (no 'saya boleh bantu' phrase or no 'let i = 0'): trim PHRASES to the closing by hand");
+
   const cam = "cam.fov = c.fov; cam.near = 0.15; cam.far = 1500; cam.updateProjectionMatrix(); cam.updateMatrixWorld();";
   wor = must(wor, cam, `${cam}
     // headline: the picture sits lower (a view offset, no camera move) so the top third stays calm for the words
