@@ -88,6 +88,8 @@ export const makeHeadline = (WORDS: Word[], blocks: string[] | "auto", fps = 30)
     p.cut = next < p.b + 10;
     p.b = Math.min(next, p.b + 30);
   });
+  // the last block clears 10 f before the brand closing starts (the agent's card pops 8 f before "saya")
+  if (list.length && n < WORDS.length) { const last = list[list.length - 1]; last.b = Math.max(last.a + 8, Math.min(last.b, Math.round(WORDS[n].s * fps) - 10)); last.cut = false; }
   return { list, end: list.length ? list[list.length - 1].b : -1, words: n };
 };
 
