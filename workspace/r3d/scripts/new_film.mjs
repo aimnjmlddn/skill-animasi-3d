@@ -64,9 +64,10 @@ Ending: kad perkenalan + popup follow @lghomecare + watermark (WAJIB, src/brand/
 ## Semakan brief (isi SEBELUM bina; tanda setiap baris dengan stills SEBELUM preview)
 Satu baris setiap benda visual yang brief sebut, ikut scene; aksi tepat seperti ditulis (angguk = angguk), objek yang
 disebut mesti nampak jelas, perubahan keadaan mesti nampak di skrin, aksi berterusan sepanjang baris dialognya.
+Lajur Scene = S1, S2 ... (BUKAN nombor: words_from_voice.py membaca setiap baris "| <nombor> |" sebagai beat).
 | Scene | Brief minta (perkataan brief) | Frame | Ada? |
 |---|---|---|---|
-| 1 | | | |
+| S1 | | | |
 | Catatan | Tajuk atas skrin / jeda watak / nada suara | | |
 | Durasi | (brief) vs (sebenar) | | |
 
