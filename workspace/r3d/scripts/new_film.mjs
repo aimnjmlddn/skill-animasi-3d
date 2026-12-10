@@ -61,11 +61,20 @@ Suara: \`voice/voice.wav\` (+ VO penutup @lghomecare kalau tiada: scripts/add_ou
 Dialog: (ya/tidak; kalau ya, setiap baris "WATAK: ayat" dan lajur Siapa di bawah)
 Ending: kad perkenalan + popup follow @lghomecare + watermark (WAJIB, src/brand/Ending.tsx)
 
-| # | Beat | Siapa | Narasi / dialog | Gambar |
-|---|------|-------|-----------------|--------|
+## Semakan brief (isi SEBELUM bina; tanda setiap baris dengan stills SEBELUM preview)
+Satu baris setiap benda visual yang brief sebut, ikut scene; aksi tepat seperti ditulis (angguk = angguk), objek yang
+disebut mesti nampak jelas, perubahan keadaan mesti nampak di skrin, aksi berterusan sepanjang baris dialognya.
+| Scene | Brief minta (perkataan brief) | Frame | Ada? |
+|---|---|---|---|
+| 1 | | | |
+| Catatan | Tajuk atas skrin / jeda watak / nada suara | | |
+| Durasi | (brief) vs (sebenar) | | |
+
+| # | Beat | Narasi | Siapa | Gambar |
+|---|------|--------|-------|--------|
 | 1 | | | | |
-| n-1 | Tawaran | AIMAN | saya boleh bantu uruskan dari A sampai Z. | Kad perkenalan muncul. |
-| n | Ajakan | AIMAN | Jom follow saya sekarang untuk lebih banyak tips dan info menarik. | Popup follow, tangan tekan FOLLOW. |
+| n-1 | Tawaran | saya boleh bantu uruskan dari A sampai Z. | AIMAN | Kad perkenalan muncul. |
+| n | Ajakan | Jom follow saya sekarang untuk lebih banyak tips dan info menarik. | AIMAN | Popup follow, tangan tekan FOLLOW. |
 `);
 fs.mkdirSync(DST.pub, { recursive: true });
 if (fs.existsSync(`public/${FROM.slug}/mix.wav`)) fs.copyFileSync(`public/${FROM.slug}/mix.wav`, `${DST.pub}/mix.wav`); // placeholder sound

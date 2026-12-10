@@ -87,6 +87,11 @@ character's lines are pitch/formant-shifted per speaker span from words.json (li
 (3) TTS (Microsoft ms-MY Osman / Yasmin + pitch for more characters, or ElevenLabs): the script text leaves the PC,
 say so first. The closing VO stays the user's own voice.
 Workflow: brief -> VO (add_outro, words.json, vo_shure) -> build -> stills + Studio preview -> one batch of fixes ->
+**Follow the brief scene by scene (the user's rule, Hari 2):** before building, list every visual the brief names, per
+scene, in SCRIPT.md "Semakan brief"; stage the exact action (a nod stays a nod, not a livelier swap), make every named
+object visible and big enough (a "compressor" is the compressor, not the unit's fan), show every state change on screen
+("the room goes cold" = a thermometer drops), keep sustained actions through their line, meet timed items (title 3 s).
+Before the preview, tick each row against the stills and tell the user any unmet row and why (e.g. length vs VO pace).
 "boleh render" -> fx_gate + render_final (`--scale 1` = 1080x1920) -> copy to `D:\Claude Code\Done Video\`.
 Lessons from Hari 1: the film is as long as the recording (a 35-40 s brief with a 49 s VO + 7.7 s closing = 58 s):
 say so in the first preview, never speed the voice up unasked. The recording may differ from the written script:
