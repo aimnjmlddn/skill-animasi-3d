@@ -87,6 +87,11 @@ character's lines are pitch/formant-shifted per speaker span from words.json (li
 (3) TTS (Microsoft ms-MY Osman / Yasmin + pitch for more characters, or ElevenLabs): the script text leaves the PC,
 say so first. The closing VO stays the user's own voice.
 Workflow: brief -> VO (add_outro, words.json, vo_shure) -> build -> stills + Studio preview -> one batch of fixes ->
+**2D motion-graphic film** (the user's choice for history / fact stories, Hari 3): no 3D world; one SVG stage
+1080x1920 on warm paper, flat icons with ink outlines, every fact popping on its own spoken word (`story.ts` `K(i, word)`
+checks the index against words.json), the standard headline on top, the past in sepia + film grain, brand ending as
+usual. Example: `src/videos/hari-3/Sejarah.tsx` (local). No post FX, so no fx_gate: final =
+`npx remotion render src/index.ts <Comp> out.mp4 --scale=1.3333333333333333 --crf=16 --audio-bitrate=320k`.
 **Follow the brief scene by scene (the user's rule, Hari 2):** before building, list every visual the brief names, per
 scene, in SCRIPT.md "Semakan brief"; stage the exact action (a nod stays a nod, not a livelier swap), make every named
 object visible and big enough (a "compressor" is the compressor, not the unit's fan), show every state change on screen
