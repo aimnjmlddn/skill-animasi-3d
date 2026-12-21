@@ -80,6 +80,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
   credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
+- Video **review / talking head** (satu orang duduk bercakap, cth. review perfume): pengguna mahu **tanpa jump cut
+  dan tanpa zoom** (`--no-tighten --no-zoom`, satu julat berterusan, tiada `skip`) kerana potongan nampak tak natural;
+  klip lebih panjang (75–85 s) ok. Perkataan yang Whisper tak jelas: buang dari `source.json` (sari kata kosong),
+  jangan potong video.
 
 ### 6. Semak sebelum hantar (wajib)
 - **Sync**: forced alignment automatik. Semak dengan align semula teks pada audio klip akhir dan banding
