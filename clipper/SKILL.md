@@ -39,6 +39,8 @@ Senaraikan dari brief: kadar bayaran dan **baki bajet**, platform yang dikira, *
 - Baca `source.txt`, betulkan nama brand / istilah yang salah dengar terus dalam `source.json`
   (contoh sebenar: "open"→OPAI, "Masih badang"→nasi padang, "Rast Bank"→wristband, "galeria"→calories).
   Tandakan pada pengguna mana-mana pembetulan yang aku **teka**.
+- Nama brand: sahkan dari frame video (beg, booth, logo) dengan crop ffmpeg; contoh "Avua/Avwa" = **AVWA** dari beg.
+  Nama yang tak dapat disahkan: buang dari klip dengan `skip`, jangan teka di caption.
 - Untuk julat klip terpilih: `python $KIT/clip.py retranscribe source.mp4 clips.csv` (multibahasa, ±1 s padding,
   ganti segmen dalam source.json). Lepas tu semak semula ejaan.
 
@@ -50,6 +52,11 @@ guna "sentimental" dan beritahu pengguna, jangan reka.
 Hook atas skrin (huruf besar, tanpa emoji kerana font Anton tak lukis emoji), ikut gaya contoh brief:
 - "RAMAI TAK TAHU KENAPA ...", "KORANG PERNAH ...?", "RAMAI AKAN DISAGREE: ...", "INI ANTARA POINT PALING MENARIK ..."
 - Hook mesti benar dan relevan dengan klip (larangan: tajuk mengelirukan, tiada konteks).
+
+Campaign **debat / ragebait** (cth. "OPAI langgar FFM ranking"): semua klip satu emosi (kontroversi);
+A/B test cara tanya dalam hook (soalan terus, cabar penonton, minta undi). Metrik utama = komen per 1k views.
+Pilih momen di mana penutur sendiri buat kenyataan tegas (bukan kita reka); elak serangan peribadi pada nama orang.
+Kalau pengguna bagi video **reference**, ia contoh gaya sahaja (hook, tempo, handle kredit), bukan bahan klip.
 
 Panjang 35–60 s. Pengguna lebih suka **lebih konteks** walaupun klip panjang sikit, asal orang nak tengok.
 Mula klip tepat pada ayat kuat (tiada intro panjang); buang bahagian bergumam/meleret dengan lajur `skip`.
@@ -68,6 +75,9 @@ start,end,hook,name,gap,skip
 Lalai yang pengguna dah luluskan: 1080x1920, `--fit 4:5` (frame lebih luas + latar kabur, tak terlalu zoom),
 punch-in zoom 1.06 pada potongan, reframe ikut muka, caption karaoke Anton 3 perkataan/baris dengan sorotan kuning,
 hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (pengguna rasa terlalu zoom).
+- `--hook-secs 0` = hook kekal sepanjang klip (gaya reference viral; guna untuk campaign debat).
+- `--credit "FULL VLOG: YOUTUBE @NAMA"` = kredit akaun asal kekal di bawah (brief yang minta "show original account").
+- Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
 
 ### 6. Semak sebelum hantar (wajib)
 - **Sync**: forced alignment automatik. Semak dengan align semula teks pada audio klip akhir dan banding

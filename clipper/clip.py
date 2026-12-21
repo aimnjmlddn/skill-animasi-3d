@@ -205,7 +205,7 @@ def crop_expr(track, src_w, src_h, max_speed=0.35, aspect=9 / 16):
 
 
 # ---------------------------------------------------------------- captions (ASS karaoke)
-def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None):
+def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None, credit=None, total=None):
     import pysubs2
     subs = pysubs2.SSAFile()
     subs.info["PlayResX"], subs.info["PlayResY"] = str(OUT_W), str(OUT_H)
@@ -217,6 +217,9 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
                                            primarycolor=pysubs2.Color(0, 0, 0), outlinecolor=pysubs2.Color(255, 255, 255),
                                            borderstyle=3, outline=18, shadow=0, alignment=pysubs2.Alignment.TOP_CENTER,
                                            marginv=150, marginl=70, marginr=70)
+    subs.styles["Credit"] = pysubs2.SSAStyle(fontname="Anton", fontsize=50, bold=False,
+                                             primarycolor=pysubs2.Color(255, 255, 255), outlinecolor=pysubs2.Color(0, 0, 0),
+                                             outline=4, shadow=0, alignment=pysubs2.Alignment.BOTTOM_CENTER, marginv=200)
     hex_hi = f"&H{hi.b:02X}{hi.g:02X}{hi.r:02X}&"
     # Kumpulan perkataan: maksimum words_per_line, dan pecah pada jeda >= 0.35 s atau hujung ayat,
     # supaya perkataan tak muncul di skrin sebelum ia disebut.
@@ -239,6 +242,8 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
                                          text=r"{\pos(540,1470)}" + txt, style="Cap"))
     if hook:
         subs.append(pysubs2.SSAEvent(start=0, end=int((dur or 3) * 1000), text=hook.replace("\\n", r"\N"), style="Hook"))
+    if credit:  # kredit akaun asal, kekal sepanjang klip (kebanyakan brief wajibkan)
+        subs.append(pysubs2.SSAEvent(start=0, end=int((total or dur or 3) * 1000), text=credit, style="Credit"))
     subs.save(str(path))
 
 
@@ -284,7 +289,7 @@ def zoom_expr(change_pts, z=1.06):
 
 
 def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0,
-            align=True, tighten=True, zoom=True, keep_gap=None, skip=(), fit=0.8):
+            align=True, tighten=True, zoom=True, keep_gap=None, skip=(), fit=0.8, credit=None):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
@@ -339,8 +344,9 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
             vf.append(f"scale=w='trunc({OUT_W}*({ze})/2)*2':h='trunc({OUT_H}*({ze})/2)*2':eval=frame,crop={OUT_W}:{OUT_H}")
     af.append("loudnorm=I=-14:TP=-1.5:LRA=11")
     with tempfile.TemporaryDirectory() as td:
-        if (captions and words_new) or hook:
-            write_ass(words_new if captions else [], Path(td) / "cap.ass", wpl, style, hook, min(hook_secs, new_dur))
+        if (captions and words_new) or hook or credit:
+            write_ass(words_new if captions else [], Path(td) / "cap.ass", wpl, style, hook,
+                      new_dur if hook_secs <= 0 else min(hook_secs, new_dur), credit, new_dur)
             for ttf in FONTS.glob("*.ttf"):
                 shutil.copy(ttf, td)
             # laluan relatif (ffmpeg jalan dalam td): elak masalah "C:" dalam filter di Windows
@@ -354,7 +360,8 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 
 def cmd_cut(a):
     cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
-            align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom, fit=parse_fit(a.fit))
+            align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom, fit=parse_fit(a.fit),
+            hook_secs=a.hook_secs, credit=a.credit)
 
 
 def cmd_batch(a):
@@ -365,6 +372,7 @@ def cmd_batch(a):
                     not a.no_reframe, not a.no_captions, row.get("hook") or None, a.words_per_line, a.style,
                     align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom,
                     keep_gap=float(row["gap"]) if row.get("gap") else None, fit=parse_fit(a.fit),
+                    hook_secs=a.hook_secs, credit=a.credit,
                     skip=[tuple(map(float, r.split("-"))) for r in (row.get("skip") or "").split(";") if r.strip()])
 
 
@@ -397,6 +405,8 @@ def main():
         c.add_argument("--no-zoom", action="store_true", help="tiada punch-in zoom")
         c.add_argument("--fit", default="4:5", help="kawasan diambil dari sumber: 4:5 (lebih luas + latar kabur, lalai), 1:1, 9:16 (penuh/zoom)")
         c.add_argument("--words-per-line", type=int, default=3); c.add_argument("--style", default="yellow", choices=["yellow", "green"])
+        c.add_argument("--hook-secs", type=float, default=3.0, help="berapa saat hook di skrin (0 = sepanjang klip)")
+        c.add_argument("--credit", help="teks kredit akaun asal di bawah skrin, kekal sepanjang klip (cth. 'FULL VLOG: YOUTUBE @NAMA')")
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)
 
