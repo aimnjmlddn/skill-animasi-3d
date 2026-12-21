@@ -41,6 +41,14 @@ Pilihan: `--no-reframe` (sumber dah menegak), `--no-captions`, `--words-per-line
 
 Nak kemas lagi (B-roll, zoom-in, SFX)? Buka `clips/k1.mp4` dalam FilmCraft dan export semula 1080x1920.
 
+### Melalui Google Drive (Claude Code di cloud)
+
+Folder Drive `Claude Clipper/` = video sumber (letak video yang dah download di sini),
+`Claude Clipper/Done Video/` = klip siap. Suruh Claude: *"clip video baru dalam Claude Clipper"*. Claude akan:
+1. cari video dalam `Claude Clipper` (connector Google Drive), muat turun ke `work/`;
+2. `transcribe`, pilih momen terbaik, tulis `clips.csv` dengan hook, `batch`;
+3. upload setiap klip ke `Done Video` (nama: `<video asal>-klip01.mp4`) dan bagi senarai hook + caption post.
+
 ### FilmCraft tanpa tetingkap (Claude boleh jalankan)
 
 ```jsonl
