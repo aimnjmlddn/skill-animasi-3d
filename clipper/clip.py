@@ -114,7 +114,14 @@ def load_words(src, start, end):
         for w in s["words"]:
             if w["end"] > start and w["start"] < end and w["word"]:
                 words.append({"start": max(w["start"], start) - start, "end": min(w["end"], end) - start, "word": w["word"]})
-    return words
+    # Whisper pecahkan perkataan berulang ("brand-brand" -> "brand", "-brand"): cantum semula
+    merged = []
+    for w in words:
+        if merged and w["word"].startswith("-"):
+            merged[-1] = {**merged[-1], "end": w["end"], "word": merged[-1]["word"] + w["word"]}
+        else:
+            merged.append(w)
+    return merged
 
 
 # ---------------------------------------------------------------- reframe (face tracking)
@@ -169,11 +176,11 @@ def face_track(src, start, end, step=0.2):
     return list(zip((times - start).tolist(), xs.tolist()))
 
 
-def crop_expr(track, src_w, src_h, max_speed=0.35):
+def crop_expr(track, src_w, src_h, max_speed=0.35, aspect=9 / 16):
     """Ungkapan ffmpeg untuk x crop yang ikut muka. Ditulis sebagai jumlah sebutan linear
     x0 + sum(slope_i * clip(t - t_i, 0, dt_i)) supaya tiada sarang if() (ffmpeg ada had kedalaman).
     max_speed: had pan (pecahan lebar sumber sesaat) supaya kamera tak melompat antara orang dalam kerumunan."""
-    cw = int(src_h * 9 / 16) // 2 * 2
+    cw = min(int(src_h * aspect) // 2 * 2, src_w // 2 * 2)
     pts = [(t, min(max(x * src_w - cw / 2, 0), src_w - cw)) for t, x in track]
     # had kelajuan pan
     lim = []
@@ -209,7 +216,7 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
     subs.styles["Hook"] = pysubs2.SSAStyle(fontname="Anton", fontsize=104, bold=False,
                                            primarycolor=pysubs2.Color(0, 0, 0), outlinecolor=pysubs2.Color(255, 255, 255),
                                            borderstyle=3, outline=18, shadow=0, alignment=pysubs2.Alignment.TOP_CENTER,
-                                           marginv=260, marginl=70, marginr=70)
+                                           marginv=150, marginl=70, marginr=70)
     hex_hi = f"&H{hi.b:02X}{hi.g:02X}{hi.r:02X}&"
     # Kumpulan perkataan: maksimum words_per_line, dan pecah pada jeda >= 0.35 s atau hujung ayat,
     # supaya perkataan tak muncul di skrin sebelum ia disebut.
@@ -229,7 +236,7 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
             txt = " ".join((f"{{\\c{hex_hi}\\fscx110\\fscy110}}{g['word'].upper()}{{\\r}}" if k == j else g["word"].upper())
                            for k, g in enumerate(grp))
             subs.append(pysubs2.SSAEvent(start=int(round(w["start"] * 1000)), end=int(round(max(end, w["start"] + 0.05) * 1000)),
-                                         text=r"{\pos(540,1340)}" + txt, style="Cap"))
+                                         text=r"{\pos(540,1470)}" + txt, style="Cap"))
     if hook:
         subs.append(pysubs2.SSAEvent(start=0, end=int((dur or 3) * 1000), text=hook.replace("\\n", r"\N"), style="Hook"))
     subs.save(str(path))
@@ -268,7 +275,7 @@ def remap(words, rng):
     return out, acc
 
 
-def zoom_expr(change_pts, z=1.12):
+def zoom_expr(change_pts, z=1.06):
     """Punch-in berselang (1.0 / z) pada setiap titik potong: rasa 2 kamera, tutup jump cut."""
     e = "1"
     for i, t in enumerate(sorted(change_pts)):
@@ -277,7 +284,7 @@ def zoom_expr(change_pts, z=1.12):
 
 
 def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0,
-            align=True, tighten=True, zoom=True, keep_gap=None, skip=()):
+            align=True, tighten=True, zoom=True, keep_gap=None, skip=(), fit=0.8):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
@@ -303,14 +310,22 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
     words_new, new_dur = remap(words, rng)
     print(f"tempoh: {dur:.1f}s -> {new_dur:.1f}s ({len(rng) - 1} jeda dibuang)", file=sys.stderr)
     vf, af = [], []
-    if reframe and src_w / src_h > 9 / 16 + 0.01:
-        cw, expr = crop_expr(face_track(src, start, end), src_w, src_h)
+    # fit: nisbah lebar/tinggi kawasan yang diambil dari video sumber. 9/16 = penuh skrin (paling zoom);
+    # 0.8 (4:5) = lebih luas, ruang atas/bawah diisi latar kabur daripada video yang sama.
+    fit = max(fit, 9 / 16)
+    if reframe and src_w / src_h > fit + 0.01:
+        cw, expr = crop_expr(face_track(src, start, end), src_w, src_h, aspect=fit)
         vf.append(f"crop={cw}:{src_h}:'{expr}':0")
     if rng != [(0.0, dur)]:
         sel = "+".join(f"between(t,{x:.3f},{y:.3f})" for x, y in rng)
         vf.append(f"select='{sel}',setpts=N/FRAME_RATE/TB")
         af.append(f"aselect='{sel}',asetpts=N/SR/TB")
-    vf.append(f"scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease,pad={OUT_W}:{OUT_H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
+    if fit > 9 / 16 + 0.01:
+        vf.append(f"split[a][b];[a]scale={OUT_W // 4}:{OUT_H // 4}:force_original_aspect_ratio=increase,crop={OUT_W // 4}:{OUT_H // 4},"
+                  f"gblur=sigma=10,eq=brightness=-0.12,scale={OUT_W}:{OUT_H}[bg];[b]scale={OUT_W}:-2[fg];"
+                  f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1")
+    else:
+        vf.append(f"scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease,pad={OUT_W}:{OUT_H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
     if zoom:
         pts, acc, last = [], 0.0, 0.0
         for x, y in rng[:-1]:  # setiap potongan jeda
@@ -339,7 +354,7 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 
 def cmd_cut(a):
     cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
-            align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom)
+            align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom, fit=parse_fit(a.fit))
 
 
 def cmd_batch(a):
@@ -349,8 +364,13 @@ def cmd_batch(a):
             cut_one(a.input, float(row["start"]), float(row["end"]), Path(a.out) / f"{name}.mp4",
                     not a.no_reframe, not a.no_captions, row.get("hook") or None, a.words_per_line, a.style,
                     align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom,
-                    keep_gap=float(row["gap"]) if row.get("gap") else None,
+                    keep_gap=float(row["gap"]) if row.get("gap") else None, fit=parse_fit(a.fit),
                     skip=[tuple(map(float, r.split("-"))) for r in (row.get("skip") or "").split(";") if r.strip()])
+
+
+def parse_fit(v):
+    a, b = v.split(":")
+    return float(a) / float(b)
 
 
 def main():
@@ -375,6 +395,7 @@ def main():
         c.add_argument("--no-align", action="store_true", help="guna masa Whisper mentah (kurang tepat)")
         c.add_argument("--no-tighten", action="store_true", help="jangan buang jeda > 0.45 s")
         c.add_argument("--no-zoom", action="store_true", help="tiada punch-in zoom")
+        c.add_argument("--fit", default="4:5", help="kawasan diambil dari sumber: 4:5 (lebih luas + latar kabur, lalai), 1:1, 9:16 (penuh/zoom)")
         c.add_argument("--words-per-line", type=int, default=3); c.add_argument("--style", default="yellow", choices=["yellow", "green"])
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)
