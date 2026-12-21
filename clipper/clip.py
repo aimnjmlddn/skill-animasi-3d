@@ -53,7 +53,12 @@ def cmd_transcribe(a):
     from faster_whisper import WhisperModel
     src = Path(a.input)
     model = WhisperModel(a.model, device="auto", compute_type="int8")
-    segs, info = model.transcribe(str(src), language=a.lang, word_timestamps=True, vad_filter=True)
+    # audio dibaca dengan ffmpeg (16 kHz mono float32): elak konflik versi PyAV antara faster-whisper dan auto-editor
+    import numpy as np
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
+                         check=True, capture_output=True).stdout
+    audio = np.frombuffer(pcm, dtype=np.float32)
+    segs, info = model.transcribe(audio, language=a.lang, word_timestamps=True, vad_filter=True)
     print(f"bahasa: {info.language} ({info.language_probability:.2f}), {info.duration:.0f}s", file=sys.stderr)
     data = []
     for s in segs:
