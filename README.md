@@ -23,3 +23,9 @@ anatomy-reveal, hairline, three.quarks, Rapier, Tweakpane, ffmpeg, auto-editor, 
 
 Sumber tools: post Threads oleh @elbiilll. Setiap tool kekal di bawah lesen asalnya (MIT / Apache-2.0); template
 `cartoon-3d-short` dalam `workspace/r3d/src/videos/rail` adalah MIT (fahniazz/claude-shorts-skills).
+
+## Kit Clipper (baru)
+
+Folder `clipper/`: video panjang -> klip 9:16 bersari kata untuk campaign clipping (Clippers Farm dll.).
+FilmCraft (editor), Whisper (faster-whisper), yt-dlp, ffmpeg, MediaPipe reframe, auto-editor, PySceneDetect.
+Lihat [`clipper/README.md`](clipper/README.md).

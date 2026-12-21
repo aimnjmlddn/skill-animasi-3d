@@ -8,3 +8,5 @@ out/
 # Test projects (re-creatable); only the starter project r3d is kept
 workspace/*
 !workspace/r3d/
+work/
+clips/
