@@ -1,0 +1,105 @@
+---
+name: skill-clipper
+description: Clip farming for paid clipping campaigns (ClippersFarm etc.) - turn a long video (vlog, podcast, stream, interview; Malay/English mixed) into vertical 9:16 short clips with emotion hooks, word-synced karaoke subtitles, face-tracked reframe and post captions, then study TikTok results with A/B tests. Uses faster-whisper, MMS forced alignment, MediaPipe, ffmpeg, FilmCraft, Google Drive and Windsor.ai. Use for any request to clip, buat klip, clipping, clip farming, campaign brief, hook, caption post, A/B test TikTok, or when the user types /skill-clipper.
+---
+
+# skill-clipper: kit clip farming campaign
+
+Jawab pengguna dalam **Bahasa Melayu** (santai, "kau/aku"). `$KIT` = folder yang ada SKILL.md ni
+(cloud: `/home/user/skill-animasi-3d/clipper`; Windows: `%USERPROFILE%\.claude\skills\skill-clipper`, junction ke `clipper\`).
+Repo: `github.com/aimnjmlddn/skill-animasi-3d` (private). Lepas baiki kit, commit dan push.
+Docs penuh arahan: `$KIT/README.md`. Dapatan A/B test terkumpul: `$KIT/LEARNINGS.md` (baca dulu sebelum pilih hook).
+
+## Pasang (sekali setiap mesin)
+- Linux / cloud: `bash $KIT/setup-clipper.sh` (pip, libegl1, filmcraft-cli dari source ~12 min).
+- Windows: `powershell -ExecutionPolicy Bypass -File $KIT\setup-clipper-windows.ps1`.
+- Cloud: Whisper dan model alignment dimuat turun dari Hugging Face. Kalau proxy tolak, minta host ni
+  dibenarkan (update_environment): `huggingface.co`, `cdn-lfs.hf.co`, `cas-bridge.xethub.hf.co`,
+  `us.aws.cdn.hf.co`, `cas-server.xethub.hf.co`; untuk Drive besar: `drive.google.com`, `drive.usercontent.google.com`.
+- Model alignment 1.2 GB disimpan di `~/.cache/clipper/mms_fa.onnx` (automatik kali pertama).
+
+## Aliran kerja (ikut susunan)
+
+### 1. Baca brief dulu
+Senaraikan dari brief: kadar bayaran dan **baki bajet**, platform yang dikira, **hashtag/tag wajib**
+(klip tanpa = ditolak automatik), panjang klip, gaya hook yang dicontohkan, DO / DON'T. Simpan ringkasan dalam
+`work/<projek>/BRIEF.md`. Kalau baki bajet kecil, cepat: post lebih awal lebih penting daripada sempurna.
+
+### 2. Dapatkan video sumber
+- Google Drive: folder `Claude Clipper` = sumber, subfolder `Done Video` = hasil.
+  Connector Drive hanya muat turun ≤10 MB. Fail besar: minta pengguna set "Anyone with the link", kemudian
+  `curl -L -o work/<projek>/source.mp4 "https://drive.usercontent.google.com/download?id=<ID>&export=download&confirm=t"`.
+- Link awam: `python $KIT/clip.py fetch URL -o work/<projek>/`.
+
+### 3. Transkrip
+`python $KIT/clip.py transcribe work/<projek>/source.mp4` (lalai `large-v3-turbo`, bahasa auto).
+- **Jangan** paksa `--lang ms` untuk video campur BM/English: Whisper terjemah ayat English ke BM.
+- **Jangan** guna `--prompt` / initial_prompt: buat Whisper berhalusinasi.
+- `medium` jadikan BM santai terlalu formal. Kekal `large-v3-turbo`.
+- Baca `source.txt`, betulkan nama brand / istilah yang salah dengar terus dalam `source.json`
+  (contoh sebenar: "open"→OPAI, "Masih badang"→nasi padang, "Rast Bank"→wristband, "galeria"→calories).
+  Tandakan pada pengguna mana-mana pembetulan yang aku **teka**.
+- Untuk julat klip terpilih: `python $KIT/clip.py retranscribe source.mp4 clips.csv` (multibahasa, ±1 s padding,
+  ganti segmen dalam source.json). Lepas tu semak semula ejaan.
+
+### 4. Pilih momen dan tulis hook
+Satu klip = satu emosi, semua berbeza (brief larang klip berulang). Set lalai 5 emosi:
+**1 big title / kontroversi, 2 kata semangat, 3 lawak, 4 happy, 5 sedih**. Kalau tiada momen sedih sebenar,
+guna "sentimental" dan beritahu pengguna, jangan reka.
+
+Hook atas skrin (huruf besar, tanpa emoji kerana font Anton tak lukis emoji), ikut gaya contoh brief:
+- "RAMAI TAK TAHU KENAPA ...", "KORANG PERNAH ...?", "RAMAI AKAN DISAGREE: ...", "INI ANTARA POINT PALING MENARIK ..."
+- Hook mesti benar dan relevan dengan klip (larangan: tajuk mengelirukan, tiada konteks).
+
+Panjang 35–60 s. Pengguna lebih suka **lebih konteks** walaupun klip panjang sikit, asal orang nak tengok.
+Mula klip tepat pada ayat kuat (tiada intro panjang); buang bahagian bergumam/meleret dengan lajur `skip`.
+
+`clips.csv`:
+```csv
+start,end,hook,name,gap,skip
+620.2,676.8,RAMAI AKAN DISAGREE: PERFUME INDONESIA 5 TAHUN KE DEPAN,01-big-title,,660.5-663.3
+894.4,1016.15,KORANG PERNAH NAMPAK EVENT BRAND LOKAL SERAMAI NI?,04-happy,1.5,898.1-948.45
+```
+`gap` = saat jeda disimpan (lalai buang jeda >0.5 s; naikkan untuk momen yang perlukan nafas, cth. sorakan).
+`skip` = julat masa sumber dibuang, `a-b;c-d`.
+
+### 5. Render
+`python $KIT/clip.py batch work/<projek>/source.mp4 clips.csv -o work/<projek>/clips/`
+Lalai yang pengguna dah luluskan: 1080x1920, `--fit 4:5` (frame lebih luas + latar kabur, tak terlalu zoom),
+punch-in zoom 1.06 pada potongan, reframe ikut muka, caption karaoke Anton 3 perkataan/baris dengan sorotan kuning,
+hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (pengguna rasa terlalu zoom).
+
+### 6. Semak sebelum hantar (wajib)
+- **Sync**: forced alignment automatik. Semak dengan align semula teks pada audio klip akhir dan banding
+  dengan masa caption: sasaran median <40 ms, hampir tiada >200 ms. Pengguna sangat peka "audio dengan skrip tak tally".
+- **Visual**: ambil grid frame (ffmpeg `fps=1/5,tile`), pastikan muka di tengah, hook tak potong, caption tak tutup muka.
+- Caption: tiada perkataan terbelah ("-BRAND"), ejaan brand betul.
+
+### 7. Hantar
+- Upload Drive connector hanya ≤~7 MB: klip penuh dihantar dengan SendUserFile; fail teks/caption ke `Done Video`.
+- Tulis `CAPTION-POST.md`: untuk setiap klip, hook atas skrin + caption post (soalan untuk komen, emoji ok)
+  + **hashtag wajib dahulu**, kemudian hashtag lain brief. Cadangkan susunan post (paling kuat dulu).
+
+## Post dan A/B test (TikTok melalui Windsor.ai)
+- **Jangan post atau balas komen tanpa "ya" jelas pengguna untuk setiap tindakan.**
+- Windsor `tiktok_organic.create_video_post` hanya terima `video_url` dari domain yang disahkan untuk app Windsor;
+  link Drive/Dropbox/Canva ditolak, Windsor tak simpan media. Jadi pengguna post sendiri dari telefon.
+  Threads melalui Windsor: teks/gambar sahaja, tiada video.
+- Waktu post (data follower @aimnjmlddn, Dis 2026; `audience_activity_hour` dalam UTC, tambah 8 untuk MYT):
+  puncak **7–10 malam**, 12 tengah hari–6 petang hampir sama (~10% kurang), elak 2–7 pagi.
+  Semak semula dengan `get_data` (`audience_activity_hour`, `audience_activity_count`, last_7d) setiap campaign.
+- Ujian: post semua klip dalam satu tetingkap masa, jarak 45–60 min, jangan padam/repost dalam 48 jam.
+- Tarik data pada 24 j dan 48 j (`get_data` tiktok_organic, trial Windsor = 30 hari ke belakang sahaja):
+  `video_id, video_caption, video_duration, video_views_count, video_average_time_watched, video_full_watched_rate,
+  video_likes, video_comments, video_shares, video_favorites, video_new_followers`,
+  retention: `video_view_retention_second` + `video_view_retention_percentage` (hold saat ke-3 = kekuatan hook),
+  sumber: `video_impression_sources_impression_source` + `_percentage`.
+- Banding guna nisbah (masa tonton ÷ panjang, hold 3 s), bukan saat mentah. Tulis dapatan ke `$KIT/LEARNINGS.md`
+  (tarikh, campaign, emosi, hook, panjang, metrik, kesimpulan), commit dan push.
+
+## Perangkap yang dah jumpa
+- Masa Whisper boleh lari ~2 s di sekitar jeda: sebab tu alignment MMS (`align.py`) dijalankan per chunk ucapan.
+- Muzik panjang tanpa suara rosakkan alignment kalau satu blok: chunk ikut jeda ≥1 s (dah dalam kod).
+- Fail besar >10 MB tak boleh dibaca connector Drive; jangan cuba berulang, guna curl.
+- Ekspresi crop ffmpeg bersarang dalam gagal: guna jumlah linear dengan `clip()` (dah dalam kod).
+- ffmpeg pada Windows: path subtitle dengan `C:` rosak; kod jalankan ffmpeg dalam folder temp dengan path relatif.

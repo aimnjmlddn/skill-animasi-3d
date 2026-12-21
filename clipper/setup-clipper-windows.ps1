@@ -37,7 +37,14 @@ else {
   Write-Host "  FilmCraft $($rel.tag_name) dipasang. Kalau app tak terbuka: `$env:WGPU_BACKEND='vulkan' (lihat README FilmCraft)."
 }
 
-Step "4/4 Muat turun model Whisper 'small' sekali (supaya klip pertama tak tunggu)"
-python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='auto', compute_type='int8'); print('whisper small ok')"
+Step "4/4 Muat turun model Whisper 'large-v3-turbo' sekali (supaya klip pertama tak tunggu)"
+python -c "from faster_whisper import WhisperModel; WhisperModel('large-v3-turbo', device='auto', compute_type='int8'); print('whisper large-v3-turbo ok')"
+
+# Daftar skill /skill-clipper untuk Claude Code: junction ke folder ini (tak perlu admin)
+$skills = "$env:USERPROFILE\.claude\skills"
+New-Item -ItemType Directory -Force -Path $skills | Out-Null
+$link = "$skills\skill-clipper"
+if (Test-Path $link) { Write-Host "  ok  $link sudah ada" }
+else { New-Item -ItemType Junction -Path $link -Target $HERE | Out-Null; Write-Host "  dibuat: $link" }
 
 Write-Host "`nSiap. Cuba:  python `"$HERE\clip.py`" --help" -ForegroundColor Green

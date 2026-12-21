@@ -28,4 +28,4 @@ Sumber tools: post Threads oleh @elbiilll. Setiap tool kekal di bawah lesen asal
 
 Folder `clipper/`: video panjang -> klip 9:16 bersari kata untuk campaign clipping (Clippers Farm dll.).
 FilmCraft (editor), Whisper (faster-whisper), yt-dlp, ffmpeg, MediaPipe reframe, auto-editor, PySceneDetect.
-Lihat [`clipper/README.md`](clipper/README.md).
+Lihat [`clipper/README.md`](clipper/README.md). Skill Claude Code: **`/skill-clipper`** ([`clipper/SKILL.md`](clipper/SKILL.md)); dapatan A/B test dalam [`clipper/LEARNINGS.md`](clipper/LEARNINGS.md).

@@ -10,4 +10,6 @@ if ! command -v filmcraft-cli >/dev/null; then
   [ -d "$HOME/filmcraft-src" ] || GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 https://github.com/storytold/filmcraft "$HOME/filmcraft-src"
   (cd "$HOME/filmcraft-src" && cargo install --path apps/filmcraft-cli --locked)
 fi
-echo "clipper ready: python $HERE/clip.py --help"
+# Daftar skill /skill-clipper untuk Claude Code
+mkdir -p ~/.claude/skills && ln -sfn "$HERE" ~/.claude/skills/skill-clipper
+echo "clipper ready: python $HERE/clip.py --help  (skill: /skill-clipper)"

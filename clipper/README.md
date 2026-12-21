@@ -24,7 +24,7 @@ sedia upload ke TikTok / Reels / Shorts.
 
 ```bash
 python clipper/clip.py fetch "https://youtube.com/watch?v=..." -o work/     # 1. muat turun
-python clipper/clip.py transcribe work/source.mp4 --lang ms                  # 2. transkrip (en / id / ms / auto)
+python clipper/clip.py transcribe work/source.mp4                            # 2. transkrip (auto; jangan --lang ms untuk video campur BM/EN)
 #   -> work/source.txt : transkrip bertanda masa. Bagi pada Claude:
 #      "cari 5 momen paling viral 20-60 saat dalam work/source.txt, tulis clips.csv dengan hook"
 python clipper/clip.py batch work/source.mp4 clips.csv -o clips/            # 3. render semua klip
@@ -67,6 +67,7 @@ Settings › AI Integrations › *Let AI agents use this window* dalam FilmCraft
   dan larangan (cth. tiada reupload penuh). Peraturan berbeza ikut campaign.
 - 3 saat pertama = hook. Mula klip tepat pada ayat paling kuat, bukan pada "so, um...".
 - Jangan guna emoji dalam `--hook` (font caption tak lukis emoji); tambah emoji dalam caption post.
-- Whisper `small` cukup untuk BM/EN; guna `--model medium` atau `large-v3` kalau banyak salah eja (lebih lambat).
+- Lalai `large-v3-turbo` paling tepat untuk BM campur English. `medium` jadikan BM terlalu formal; `--lang ms` terjemah ayat English; `--prompt` boleh buat halusinasi.
+- Skill Claude Code: `/skill-clipper` (`clipper/SKILL.md`), didaftar oleh skrip setup. Dapatan A/B test: `clipper/LEARNINGS.md`.
 
 Lesen: font Anton (SIL OFL, `fonts/OFL-Anton.txt`); model BlazeFace (Apache-2.0, Google MediaPipe).
