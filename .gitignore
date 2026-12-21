@@ -10,3 +10,4 @@ workspace/*
 !workspace/r3d/
 work/
 clips/
+__pycache__/
