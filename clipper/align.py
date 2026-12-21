@@ -84,14 +84,14 @@ def _viterbi(lp, tokens):
     return path
 
 
-def align_words(audio, words):
+def _align_chunk(audio, words):
     """audio: float32 16 kHz (mula pada masa 0 klip). words: [{start,end,word}] (masa relatif klip).
     Pulang senarai baharu dengan start/end dijajarkan. Perkataan tanpa huruf (cth. nombor) kekal masa Whisper,
     diapit jiran."""
     if not words or len(audio) < SR // 2:
         return words
     lp, stride = _emissions(audio)
-    toks, owner = [STAR], [-1]  # <star> di awal, antara setiap perkataan, dan di hujung
+    toks, owner = [], []  # <star> antara setiap perkataan dan di hujung (bukan di awal: ia "makan" permulaan perkataan pertama)
     for i, w in enumerate(words):
         n = _norm(w["word"])
         if not n:
@@ -119,4 +119,40 @@ def align_words(audio, words):
             hi = out[i + 1]["start"] if i + 1 < len(out) else w["end"]
             w["start"] = min(max(w["start"], lo), hi)
             w["end"] = max(min(w["end"], hi), w["start"])
+    return out
+
+
+def align_words(audio, words, gap=1.0, pad=0.4):
+    """Jajarkan per ketulan ucapan (dipecah pada jeda Whisper > gap s), setiap ketulan hanya dalam tetingkap audionya
+    sendiri (+pad). Elak perkataan 'meleret' merentasi muzik/jeda panjang. Semakan: perkataan lebih panjang
+    daripada 2 s guna masa Whisper."""
+    if not words:
+        return words
+    chunks, cur = [], [words[0]]
+    for w in words[1:]:
+        if w["start"] - cur[-1]["end"] > gap:
+            chunks.append(cur); cur = []
+        cur.append(w)
+    chunks.append(cur)
+    out = []
+    for ch in chunks:
+        a = max(0.0, ch[0]["start"] - pad); b = min(len(audio) / SR, ch[-1]["end"] + pad)
+        seg = audio[int(a * SR):int(b * SR)]
+        rel = [{**w, "start": w["start"] - a, "end": w["end"] - a} for w in ch]
+        try:
+            al = _align_chunk(seg, rel)
+        except Exception as e:  # jangan gagalkan render kerana alignment
+            print("alignment gagal untuk satu ketulan, guna masa Whisper:", e, file=sys.stderr)
+            al = rel
+        for w0, w in zip(ch, al):
+            st, en = w["start"] + a, w["end"] + a
+            if en - st > 2.0:  # perkataan "meleret" = alignment gagal untuk perkataan ini
+                st, en = w0["start"], w0["end"]
+            out.append({**w0, "start": round(st, 3), "end": round(en, 3)})
+    for x, y in zip(out, out[1:]):  # urutan mesti menaik
+        if y["start"] < x["start"]:
+            y["start"] = x["start"]; y["end"] = max(y["end"], y["start"])
+    for x, y in zip(out, out[1:]):  # tiada pertindihan
+        if y["start"] < x["end"]:
+            x["end"] = max(x["start"], y["start"])
     return out

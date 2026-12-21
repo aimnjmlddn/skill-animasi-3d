@@ -77,6 +77,34 @@ def cmd_transcribe(a):
     print(f"{base}.json  {base}.srt  {base}.txt")
 
 
+def cmd_retranscribe(a):
+    """Transkrip semula julat klip dalam clips.csv dengan mod multibahasa (setiap ayat ikut bahasa asal:
+    BM/English/Indonesia tak diterjemah) dan model lebih besar, kemudian ganti perkataan dalam <video>.json."""
+    from faster_whisper import WhisperModel
+    src = Path(a.input); js = src.with_suffix(".json")
+    data = json.loads(js.read_text())
+    model = WhisperModel(a.model, device="auto", compute_type="int8")
+    with open(a.csv) as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        s0, s1 = float(row["start"]) - 1.0, float(row["end"]) + 1.0
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(s0, 0):.3f}", "-i", str(src), "-t", f"{s1 - max(s0, 0):.3f}",
+                              "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+        segs, _ = model.transcribe(np.frombuffer(pcm, dtype=np.float32), multilingual=True, word_timestamps=True,
+                                   vad_filter=True, initial_prompt=a.prompt)
+        off = max(s0, 0)
+        new = [{"start": x.start + off, "end": x.end + off, "text": x.text.strip(),
+                "words": [{"start": w.start + off, "end": w.end + off, "word": w.word.strip()} for w in (x.words or [])]}
+               for x in segs]
+        data["segments"] = [x for x in data["segments"] if x["end"] <= off or x["start"] >= off + (s1 - off)] + new
+        data["segments"].sort(key=lambda x: x["start"])
+        print(f"--- {row.get('name', '')} [{row['start']}-{row['end']}]", file=sys.stderr)
+        for x in new:
+            print(f"[{x['start']:.1f}-{x['end']:.1f}] {x['text']}", file=sys.stderr)
+    js.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+    print(js)
+
+
 def load_words(src, start, end):
     js = Path(src).with_suffix(".json")
     if not js.exists():
@@ -133,7 +161,7 @@ def face_track(src, start, end, step=0.2):
         xs[i] = last = (x if x is not None else last)
     xs = np.array(xs) if xs else np.array([0.5])
     # licin: median (buang lompatan) kemudian purata bergerak ~1.4 s
-    k = 7
+    k = 11  # ~2.2 s
     pad = np.pad(xs, k // 2, mode="edge")
     xs = np.array([np.median(pad[i:i + k]) for i in range(len(xs))])
     pad = np.pad(xs, k // 2, mode="edge")
@@ -141,23 +169,32 @@ def face_track(src, start, end, step=0.2):
     return list(zip((times - start).tolist(), xs.tolist()))
 
 
-def crop_expr(track, src_w, src_h):
-    """Ungkapan ffmpeg untuk x crop yang ikut muka (interpolasi linear antara titik)."""
+def crop_expr(track, src_w, src_h, max_speed=0.35):
+    """Ungkapan ffmpeg untuk x crop yang ikut muka. Ditulis sebagai jumlah sebutan linear
+    x0 + sum(slope_i * clip(t - t_i, 0, dt_i)) supaya tiada sarang if() (ffmpeg ada had kedalaman).
+    max_speed: had pan (pecahan lebar sumber sesaat) supaya kamera tak melompat antara orang dalam kerumunan."""
     cw = int(src_h * 9 / 16) // 2 * 2
     pts = [(t, min(max(x * src_w - cw / 2, 0), src_w - cw)) for t, x in track]
-    # Kurangkan titik: simpan bila beza > 1% lebar
-    keep = [pts[0]]
-    for p in pts[1:]:
-        if abs(p[1] - keep[-1][1]) > src_w * 0.01:
+    # had kelajuan pan
+    lim = []
+    for t, x in pts:
+        if lim:
+            t0, x0 = lim[-1]
+            d = max_speed * src_w * (t - t0)
+            x = min(max(x, x0 - d), x0 + d)
+        lim.append((t, x))
+    keep = [lim[0]]
+    for p in lim[1:]:
+        if abs(p[1] - keep[-1][1]) > src_w * 0.02:
             keep.append(p)
-    if keep[-1] != pts[-1]:
-        keep.append(pts[-1])
-    expr = f"{keep[-1][1]:.0f}"
-    for (t0, x0), (t1, x1) in reversed(list(zip(keep, keep[1:]))):
-        seg = f"{x0:.0f}+({x1:.0f}-{x0:.0f})*(t-{t0:.2f})/{max(t1 - t0, 0.01):.2f}"
-        expr = f"if(lt(t,{t1:.2f}),{seg},{expr})"
-    expr = f"if(lt(t,{keep[0][0]:.2f}),{keep[0][1]:.0f},{expr})"
-    return cw, expr
+    if keep[-1] != lim[-1]:
+        keep.append(lim[-1])
+    terms = [f"{keep[0][1]:.1f}"]
+    for (t0, x0), (t1, x1) in zip(keep, keep[1:]):
+        dt = max(t1 - t0, 0.01)
+        if abs(x1 - x0) >= 0.5:
+            terms.append(f"{(x1 - x0) / dt:+.3f}*clip(t-{t0:.2f},0,{dt:.2f})")
+    return cw, "".join(terms)
 
 
 # ---------------------------------------------------------------- captions (ASS karaoke)
@@ -169,10 +206,10 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
     subs.styles["Cap"] = pysubs2.SSAStyle(fontname="Anton", fontsize=120, bold=False,
                                           primarycolor=pysubs2.Color(255, 255, 255), outlinecolor=pysubs2.Color(0, 0, 0),
                                           outline=8, shadow=4, alignment=pysubs2.Alignment.MIDDLE_CENTER, marginv=0)
-    subs.styles["Hook"] = pysubs2.SSAStyle(fontname="Anton", fontsize=80, bold=False,
+    subs.styles["Hook"] = pysubs2.SSAStyle(fontname="Anton", fontsize=104, bold=False,
                                            primarycolor=pysubs2.Color(0, 0, 0), outlinecolor=pysubs2.Color(255, 255, 255),
                                            borderstyle=3, outline=18, shadow=0, alignment=pysubs2.Alignment.TOP_CENTER,
-                                           marginv=230, marginl=80, marginr=80)
+                                           marginv=260, marginl=70, marginr=70)
     hex_hi = f"&H{hi.b:02X}{hi.g:02X}{hi.r:02X}&"
     # Kumpulan perkataan: maksimum words_per_line, dan pecah pada jeda >= 0.35 s atau hujung ayat,
     # supaya perkataan tak muncul di skrin sebelum ia disebut.
@@ -199,31 +236,102 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
 
 
 # ---------------------------------------------------------------- cut
-def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0, align=True):
+def keep_ranges(words, dur, max_gap=0.5, pad=0.2, lead=0.25, tail=0.5, keep_gap=None):
+    """Julat masa (relatif klip) yang disimpan: jeda antara perkataan > max_gap dipendekkan kepada 2*pad,
+    senyap di awal/akhir dibuang. Pulang [(a, b), ...]."""
+    if not words:
+        return [(0.0, dur)]
+    if keep_gap:  # simpan keep_gap saat dalam setiap jeda (cth. visual B-roll), bukan 2*pad
+        pad = keep_gap / 2; max_gap = max(max_gap, keep_gap)
+    a = max(0.0, words[0]["start"] - lead)
+    rng = []
+    for w, nx in zip(words, words[1:]):
+        if nx["start"] - w["end"] > max_gap:
+            rng.append((a, w["end"] + pad)); a = nx["start"] - pad
+    rng.append((a, min(dur, words[-1]["end"] + tail)))
+    return [(round(x, 3), round(y, 3)) for x, y in rng if y - x > 0.05]
+
+
+def remap(words, rng):
+    """Tukar masa perkataan dari masa klip asal ke masa selepas jeda dibuang."""
+    out, off = [], []
+    acc = 0.0
+    for x, y in rng:
+        off.append((x, y, acc)); acc += y - x
+    def f(t):
+        for x, y, o in off:
+            if t <= y:
+                return o + max(0.0, t - x)
+        return acc
+    for w in words:
+        out.append({**w, "start": f(w["start"]), "end": f(w["end"])})
+    return out, acc
+
+
+def zoom_expr(change_pts, z=1.12):
+    """Punch-in berselang (1.0 / z) pada setiap titik potong: rasa 2 kamera, tutup jump cut."""
+    e = "1"
+    for i, t in enumerate(sorted(change_pts)):
+        e += f"+{(z - 1) if i % 2 == 0 else -(z - 1)}*gte(t,{t:.3f})"
+    return e
+
+
+def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0,
+            align=True, tighten=True, zoom=True, keep_gap=None, skip=()):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
-    vf = []
+    words = load_words(src, start, end) if (captions or tighten) else []
+    if words and align:  # jajarkan semula masa perkataan pada audio klip (forced alignment)
+        from align import align_words
+        pcm = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+                              "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+        words = align_words(np.frombuffer(pcm, dtype=np.float32), words)
+    skip_rel = [(a - start, b - start) for a, b in skip]
+    if skip_rel:  # buang perkataan dalam julat skip
+        words = [w for w in words if not any(a <= (w["start"] + w["end"]) / 2 <= b for a, b in skip_rel)]
+    rng = keep_ranges(words, dur, keep_gap=keep_gap) if tighten else [(0.0, dur)]
+    for a, b in skip_rel:  # tolak julat skip daripada julat simpan
+        nr = []
+        for x, y in rng:
+            if b <= x or a >= y:
+                nr.append((x, y))
+            else:
+                if a > x: nr.append((x, a))
+                if b < y: nr.append((b, y))
+        rng = nr
+    words_new, new_dur = remap(words, rng)
+    print(f"tempoh: {dur:.1f}s -> {new_dur:.1f}s ({len(rng) - 1} jeda dibuang)", file=sys.stderr)
+    vf, af = [], []
     if reframe and src_w / src_h > 9 / 16 + 0.01:
         cw, expr = crop_expr(face_track(src, start, end), src_w, src_h)
         vf.append(f"crop={cw}:{src_h}:'{expr}':0")
+    if rng != [(0.0, dur)]:
+        sel = "+".join(f"between(t,{x:.3f},{y:.3f})" for x, y in rng)
+        vf.append(f"select='{sel}',setpts=N/FRAME_RATE/TB")
+        af.append(f"aselect='{sel}',asetpts=N/SR/TB")
     vf.append(f"scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease,pad={OUT_W}:{OUT_H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
+    if zoom:
+        pts, acc, last = [], 0.0, 0.0
+        for x, y in rng[:-1]:  # setiap potongan jeda
+            acc += y - x; pts.append(acc); last = acc
+        for w, nx in zip(words_new, words_new[1:]):  # segmen panjang: punch-in pada hujung ayat / jeda kecil
+            if nx["start"] - last > 5 and (w["word"][-1:] in ".?!," or nx["start"] - w["end"] > 0.2):
+                pts.append(nx["start"]); last = nx["start"]
+        pts = sorted(p for p in pts if 0.5 < p < new_dur - 0.5)
+        if pts:
+            ze = zoom_expr(pts)
+            vf.append(f"scale=w='trunc({OUT_W}*({ze})/2)*2':h='trunc({OUT_H}*({ze})/2)*2':eval=frame,crop={OUT_W}:{OUT_H}")
+    af.append("loudnorm=I=-14:TP=-1.5:LRA=11")
     with tempfile.TemporaryDirectory() as td:
-        if captions or hook:
-            ass = Path(td) / "cap.ass"
-            words = load_words(src, start, end) if captions else []
-            if words and align:  # jajarkan semula masa perkataan pada audio klip (forced alignment)
-                from align import align_words
-                pcm = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
-                                      "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
-                words = align_words(np.frombuffer(pcm, dtype=np.float32), words)
-            write_ass(words, ass, wpl, style, hook, min(hook_secs, dur))
+        if (captions and words_new) or hook:
+            write_ass(words_new if captions else [], Path(td) / "cap.ass", wpl, style, hook, min(hook_secs, new_dur))
             for ttf in FONTS.glob("*.ttf"):
                 shutil.copy(ttf, td)
             # laluan relatif (ffmpeg jalan dalam td): elak masalah "C:" dalam filter di Windows
             vf.append("subtitles=cap.ass:fontsdir=.")
-        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", Path(src).resolve(), "-t", f"{dur:.3f}",
-             "-vf", ",".join(vf), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-r", min(round(fps), 60),
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", Path(src).resolve(),
+             "-vf", ",".join(vf), "-af", ",".join(af), "-r", min(round(fps), 60),
              "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
              "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", out.resolve()], cwd=td)
     print(out)
@@ -231,7 +339,7 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 
 def cmd_cut(a):
     cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
-            align=not a.no_align)
+            align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom)
 
 
 def cmd_batch(a):
@@ -240,25 +348,33 @@ def cmd_batch(a):
             name = row.get("name") or f"klip{i:02}"
             cut_one(a.input, float(row["start"]), float(row["end"]), Path(a.out) / f"{name}.mp4",
                     not a.no_reframe, not a.no_captions, row.get("hook") or None, a.words_per_line, a.style,
-                    align=not a.no_align)
+                    align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom,
+                    keep_gap=float(row["gap"]) if row.get("gap") else None,
+                    skip=[tuple(map(float, r.split("-"))) for r in (row.get("skip") or "").split(";") if r.strip()])
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = p.add_subparsers(dest="cmd", required=True)
     f = sp.add_parser("fetch"); f.add_argument("url"); f.add_argument("-o", "--out", default="work"); f.set_defaults(fn=cmd_fetch)
-    t = sp.add_parser("transcribe"); t.add_argument("input"); t.add_argument("--model", default="small",
-        help="tiny/base/small/medium/large-v3 (lebih besar = lebih tepat, lebih lambat)")
+    t = sp.add_parser("transcribe"); t.add_argument("input"); t.add_argument("--model", default="large-v3-turbo",
+        help="small/medium/large-v3-turbo (turbo: terbaik untuk campuran BM-English)")
     t.add_argument("--lang", default=None, help="ms, en, id ... (kosong = auto)"); t.set_defaults(fn=cmd_transcribe)
+    r = sp.add_parser("retranscribe", help="transkrip semula julat clips.csv (multibahasa, lebih tepat)")
+    r.add_argument("input"); r.add_argument("csv"); r.add_argument("--model", default="large-v3-turbo")
+    r.add_argument("--prompt", default=None, help="nama/istilah untuk bantu ejaan (cth. nama brand)")
+    r.set_defaults(fn=cmd_retranscribe)
     for name, fn in (("cut", cmd_cut), ("batch", cmd_batch)):
         c = sp.add_parser(name); c.add_argument("input")
         if name == "cut":
             c.add_argument("--start", type=float, required=True); c.add_argument("--end", type=float, required=True)
             c.add_argument("-o", "--out", default="clips/klip.mp4"); c.add_argument("--hook")
         else:
-            c.add_argument("csv", help="lajur: start,end[,hook][,name]"); c.add_argument("-o", "--out", default="clips")
+            c.add_argument("csv", help="lajur: start,end[,hook][,name][,gap: saat disimpan dalam setiap jeda][,skip: julat sumber dibuang, cth. 345.9-351.7;400-402]"); c.add_argument("-o", "--out", default="clips")
         c.add_argument("--no-reframe", action="store_true"); c.add_argument("--no-captions", action="store_true")
         c.add_argument("--no-align", action="store_true", help="guna masa Whisper mentah (kurang tepat)")
+        c.add_argument("--no-tighten", action="store_true", help="jangan buang jeda > 0.45 s")
+        c.add_argument("--no-zoom", action="store_true", help="tiada punch-in zoom")
         c.add_argument("--words-per-line", type=int, default=3); c.add_argument("--style", default="yellow", choices=["yellow", "green"])
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)
