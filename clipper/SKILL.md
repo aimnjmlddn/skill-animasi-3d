@@ -22,7 +22,7 @@ Docs penuh arahan: `$KIT/README.md`. Dapatan A/B test terkumpul: `$KIT/LEARNINGS
 
 ### 1. Baca brief dulu
 Senaraikan dari brief: kadar bayaran dan **baki bajet**, platform yang dikira, **hashtag/tag wajib**
-(klip tanpa = ditolak automatik), panjang klip, gaya hook yang dicontohkan, DO / DON'T. Simpan ringkasan dalam
+(klip tanpa = ditolak automatik), **perlu credit akaun asal atau tidak**, panjang klip, gaya hook yang dicontohkan, DO / DON'T. Simpan ringkasan dalam
 `work/<projek>/BRIEF.md`. Kalau baki bajet kecil, cepat: post lebih awal lebih penting daripada sempurna.
 
 ### 2. Dapatkan video sumber
@@ -76,7 +76,9 @@ Lalai yang pengguna dah luluskan: 1080x1920, `--fit 4:5` (frame lebih luas + lat
 punch-in zoom 1.06 pada potongan, reframe ikut muka, caption karaoke Anton 3 perkataan/baris dengan sorotan kuning,
 hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (pengguna rasa terlalu zoom).
 - `--hook-secs 0` = hook kekal sepanjang klip (gaya reference viral; guna untuk campaign debat).
-- `--credit "FULL VLOG: YOUTUBE @NAMA"` = kredit akaun asal kekal di bawah (brief yang minta "show original account").
+- `--credit "FULL VLOG: YOUTUBE @NAMA"` = kredit akaun asal kekal di bawah. **Hanya bila brief minta**
+  (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
+  credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
 
 ### 6. Semak sebelum hantar (wajib)
