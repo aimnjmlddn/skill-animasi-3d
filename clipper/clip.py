@@ -15,6 +15,8 @@ import argparse, csv, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import numpy as np
 FACE_MODEL = HERE / "models" / "blaze_face_short_range.tflite"
 FONTS = HERE / "fonts"  # Anton (OFL): font tebal gaya klip viral
 OUT_W, OUT_H = 1080, 1920
@@ -172,13 +174,24 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
                                            borderstyle=3, outline=18, shadow=0, alignment=pysubs2.Alignment.TOP_CENTER,
                                            marginv=230, marginl=80, marginr=80)
     hex_hi = f"&H{hi.b:02X}{hi.g:02X}{hi.r:02X}&"
-    for i in range(0, len(words), words_per_line):
-        grp = words[i:i + words_per_line]
+    # Kumpulan perkataan: maksimum words_per_line, dan pecah pada jeda >= 0.35 s atau hujung ayat,
+    # supaya perkataan tak muncul di skrin sebelum ia disebut.
+    groups, cur = [], []
+    for k, w in enumerate(words):
+        if cur and (len(cur) >= words_per_line or w["start"] - cur[-1]["end"] >= 0.35
+                    or cur[-1]["word"][-1:] in ".?!,"):
+            groups.append(cur); cur = []
+        cur.append(w)
+    if cur:
+        groups.append(cur)
+    for gi, grp in enumerate(groups):
+        nxt = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else grp[-1]["end"] + 0.4
         for j, w in enumerate(grp):  # satu event setiap perkataan: perkataan aktif berwarna + sedikit besar
-            end = grp[j + 1]["start"] if j + 1 < len(grp) else w["end"]
+            # perkataan aktif kekal sehingga perkataan seterusnya; perkataan terakhir kekal <= 0.4 s selepas habis
+            end = grp[j + 1]["start"] if j + 1 < len(grp) else min(nxt, w["end"] + 0.4)
             txt = " ".join((f"{{\\c{hex_hi}\\fscx110\\fscy110}}{g['word'].upper()}{{\\r}}" if k == j else g["word"].upper())
                            for k, g in enumerate(grp))
-            subs.append(pysubs2.SSAEvent(start=int(w["start"] * 1000), end=int(max(end, w["start"] + 0.05) * 1000),
+            subs.append(pysubs2.SSAEvent(start=int(round(w["start"] * 1000)), end=int(round(max(end, w["start"] + 0.05) * 1000)),
                                          text=r"{\pos(540,1340)}" + txt, style="Cap"))
     if hook:
         subs.append(pysubs2.SSAEvent(start=0, end=int((dur or 3) * 1000), text=hook.replace("\\n", r"\N"), style="Hook"))
@@ -186,7 +199,7 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
 
 
 # ---------------------------------------------------------------- cut
-def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0):
+def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0, align=True):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
@@ -198,7 +211,13 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
     with tempfile.TemporaryDirectory() as td:
         if captions or hook:
             ass = Path(td) / "cap.ass"
-            write_ass(load_words(src, start, end) if captions else [], ass, wpl, style, hook, min(hook_secs, dur))
+            words = load_words(src, start, end) if captions else []
+            if words and align:  # jajarkan semula masa perkataan pada audio klip (forced alignment)
+                from align import align_words
+                pcm = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
+                                      "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+                words = align_words(np.frombuffer(pcm, dtype=np.float32), words)
+            write_ass(words, ass, wpl, style, hook, min(hook_secs, dur))
             for ttf in FONTS.glob("*.ttf"):
                 shutil.copy(ttf, td)
             # laluan relatif (ffmpeg jalan dalam td): elak masalah "C:" dalam filter di Windows
@@ -211,7 +230,8 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 
 
 def cmd_cut(a):
-    cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style)
+    cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
+            align=not a.no_align)
 
 
 def cmd_batch(a):
@@ -219,7 +239,8 @@ def cmd_batch(a):
         for i, row in enumerate(csv.DictReader(f), 1):
             name = row.get("name") or f"klip{i:02}"
             cut_one(a.input, float(row["start"]), float(row["end"]), Path(a.out) / f"{name}.mp4",
-                    not a.no_reframe, not a.no_captions, row.get("hook") or None, a.words_per_line, a.style)
+                    not a.no_reframe, not a.no_captions, row.get("hook") or None, a.words_per_line, a.style,
+                    align=not a.no_align)
 
 
 def main():
@@ -237,6 +258,7 @@ def main():
         else:
             c.add_argument("csv", help="lajur: start,end[,hook][,name]"); c.add_argument("-o", "--out", default="clips")
         c.add_argument("--no-reframe", action="store_true"); c.add_argument("--no-captions", action="store_true")
+        c.add_argument("--no-align", action="store_true", help="guna masa Whisper mentah (kurang tepat)")
         c.add_argument("--words-per-line", type=int, default=3); c.add_argument("--style", default="yellow", choices=["yellow", "green"])
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)

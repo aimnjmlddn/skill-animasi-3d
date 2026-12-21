@@ -10,6 +10,7 @@ sedia upload ke TikTok / Reels / Shorts.
 | **yt-dlp** | Muat turun video sumber daripada link campaign. |
 | **ffmpeg** | Potong, crop, bakar caption, loudness -14 LUFS. |
 | **MediaPipe + OpenCV** | Kesan muka, reframe 16:9 ke 9:16 ikut penutur. |
+| **Forced alignment** (`align.py`, model MMS ONNX) | Betulkan masa perkataan Whisper supaya caption tally dengan suara (Whisper boleh lari sampai ~2 s di sekitar jeda). Automatik dalam `cut`/`batch`; model 1.2 GB dimuat turun sekali ke `~/.cache/clipper/`. |
 | **auto-editor** | Buang senyap / jeda mati (`auto-editor klip.mp4 --margin 0.2s`). |
 | **PySceneDetect** | Cari pertukaran shot (`scenedetect -i source.mp4 list-scenes`). |
 | `clip.py` | Pipeline semua di atas dalam 3 arahan. |
@@ -37,7 +38,7 @@ start,end,hook,name
 ```
 
 Satu klip sahaja: `python clipper/clip.py cut work/source.mp4 --start 125.4 --end 170.2 --hook "TEKS HOOK" -o clips/k1.mp4`
-Pilihan: `--no-reframe` (sumber dah menegak), `--no-captions`, `--words-per-line 2`, `--style green`.
+Pilihan: `--no-reframe` (sumber dah menegak), `--no-captions`, `--no-align` (masa Whisper mentah), `--words-per-line 2`, `--style green`.
 
 Nak kemas lagi (B-roll, zoom-in, SFX)? Buka `clips/k1.mp4` dalam FilmCraft dan export semula 1080x1920.
 

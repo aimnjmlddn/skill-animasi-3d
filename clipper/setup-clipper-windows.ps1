@@ -20,7 +20,7 @@ Refresh-Path
 
 Step "2/4 Pakej Python: faster-whisper, yt-dlp, auto-editor, scenedetect, mediapipe, opencv, pysubs2"
 python -m pip install -U pip
-python -m pip install -U yt-dlp faster-whisper auto-editor scenedetect opencv-python mediapipe pysubs2 numpy
+python -m pip install -U yt-dlp faster-whisper auto-editor scenedetect opencv-python mediapipe pysubs2 numpy onnxruntime unidecode
 
 Step "3/4 FilmCraft (installer .msi terbaru dari GitHub)"
 $fc = Get-ChildItem "$env:ProgramFiles\FilmCraft","$env:LOCALAPPDATA\Programs\FilmCraft" -Filter filmcraft.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
