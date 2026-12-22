@@ -90,6 +90,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   dengan masa caption: sasaran median <40 ms, hampir tiada >200 ms. Pengguna sangat peka "audio dengan skrip tak tally".
 - **Visual**: ambil grid frame (ffmpeg `fps=1/5,tile`), pastikan muka di tengah, hook tak potong, caption tak tutup muka.
 - Caption: tiada perkataan terbelah ("-BRAND"), ejaan brand betul.
+- **Zon selamat UI TikTok** (pengguna hantar screenshot: hook berlanggar tab "Following/For You", CTA bawah
+  tertutup dengan caption post). Kedudukan dalam `clip.py` (pemalar `HOOK_Y`, `VIDEO_SHIFT`, `CAP_Y`, `CREDIT_Y`):
+  hook mula y=300 (bukan 150), video tengah turun 110 px, sari kata y=1420, CTA bawah pada y=1590.
+  Jangan letak teks di atas y≈260, di bawah y≈1610, atau di kanan x>900 (butang like/komen).
 
 ### 7. Hantar
 - Upload Drive connector hanya ≤~7 MB: klip penuh dihantar dengan SendUserFile; fail teks/caption ke `Done Video`.

@@ -20,6 +20,12 @@ import numpy as np
 FACE_MODEL = HERE / "models" / "blaze_face_short_range.tflite"
 FONTS = HERE / "fonts"  # Anton (OFL): font tebal gaya klip viral
 OUT_W, OUT_H = 1080, 1920
+# Zon selamat UI TikTok (1080x1920): tab atas (LIVE/Following/For You) sampai ~y260,
+# nama akaun + caption bermula ~y1610 ke bawah, butang kanan x>900. Semua teks kena duduk dalam zon ni.
+HOOK_Y = 300      # atas kotak hook (dulu 150: berlanggar dengan tab TikTok)
+VIDEO_SHIFT = 110 # video tengah (fit 4:5 / 1:1) diturunkan sikit supaya kepala tak bawah hook
+CAP_Y = 1420      # tengah baris sari kata
+CREDIT_Y = 1590   # bawah teks kredit/CTA (dulu 1720: tertutup dengan caption TikTok)
 
 
 def run(cmd, cwd=None):
@@ -216,10 +222,10 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
     subs.styles["Hook"] = pysubs2.SSAStyle(fontname="Anton", fontsize=104, bold=False,
                                            primarycolor=pysubs2.Color(0, 0, 0), outlinecolor=pysubs2.Color(255, 255, 255),
                                            borderstyle=3, outline=18, shadow=0, alignment=pysubs2.Alignment.TOP_CENTER,
-                                           marginv=150, marginl=70, marginr=70)
+                                           marginv=HOOK_Y, marginl=70, marginr=70)
     subs.styles["Credit"] = pysubs2.SSAStyle(fontname="Anton", fontsize=50, bold=False,
                                              primarycolor=pysubs2.Color(255, 255, 255), outlinecolor=pysubs2.Color(0, 0, 0),
-                                             outline=4, shadow=0, alignment=pysubs2.Alignment.BOTTOM_CENTER, marginv=200)
+                                             outline=4, shadow=0, alignment=pysubs2.Alignment.BOTTOM_CENTER, marginv=OUT_H - CREDIT_Y)
     hex_hi = f"&H{hi.b:02X}{hi.g:02X}{hi.r:02X}&"
     # Kumpulan perkataan: maksimum words_per_line, dan pecah pada jeda >= 0.35 s atau hujung ayat,
     # supaya perkataan tak muncul di skrin sebelum ia disebut.
@@ -239,7 +245,7 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
             txt = " ".join((f"{{\\c{hex_hi}\\fscx110\\fscy110}}{g['word'].upper()}{{\\r}}" if k == j else g["word"].upper())
                            for k, g in enumerate(grp))
             subs.append(pysubs2.SSAEvent(start=int(round(w["start"] * 1000)), end=int(round(max(end, w["start"] + 0.05) * 1000)),
-                                         text=r"{\pos(540,1470)}" + txt, style="Cap"))
+                                         text=f"{{\\pos(540,{CAP_Y})}}" + txt, style="Cap"))
     if hook:
         subs.append(pysubs2.SSAEvent(start=0, end=int((dur or 3) * 1000), text=hook.replace("\\n", r"\N"), style="Hook"))
     if credit:  # kredit akaun asal, kekal sepanjang klip (kebanyakan brief wajibkan)
@@ -328,7 +334,7 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
     if fit > 9 / 16 + 0.01:
         vf.append(f"split[a][b];[a]scale={OUT_W // 4}:{OUT_H // 4}:force_original_aspect_ratio=increase,crop={OUT_W // 4}:{OUT_H // 4},"
                   f"gblur=sigma=10,eq=brightness=-0.12,scale={OUT_W}:{OUT_H}[bg];[b]scale={OUT_W}:-2[fg];"
-                  f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1")
+                  f"[bg][fg]overlay=(W-w)/2:min((H-h)/2+{VIDEO_SHIFT}\\,H-h),setsar=1")
     else:
         vf.append(f"scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease,pad={OUT_W}:{OUT_H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
     if zoom:
