@@ -44,6 +44,16 @@ Senaraikan dari brief: kadar bayaran dan **baki bajet**, platform yang dikira, *
 - Untuk julat klip terpilih: `python $KIT/clip.py retranscribe source.mp4 clips.csv` (multibahasa, ±1 s padding,
   ganti segmen dalam source.json). Lepas tu semak semula ejaan.
 
+**Filem / trailer dengan sari kata tercetak (contoh campaign HAK):** Whisper lemah untuk audio filem (muzik, loghat:
+"Puan ialah duit" sepatutnya "Duit tetap duit"). Guna sari kata BM yang tercetak sebagai skrip:
+1. Cari jalur sari kata (crop frame penuh), cth. y 718–858 dalam 2048x858.
+2. `ffmpeg -vf "fps=3,crop=...,format=gray,lut=y='if(gt(val,190),0,255)'"` → PNG; langkau frame kosong (kiraan piksel gelap);
+   `OMP_THREAD_LIMIT=1 xargs -P 4 tesseract {} {} --psm 6 -l eng` (tanpa had thread: 10x lebih lambat).
+3. Kumpul frame serupa jadi cue (difflib >0.6); baris bawah = BM. Semak crop untuk cue yang pelik, buang sampah OCR.
+4. Tulis `<video>.json` (segmen = cue, masa perkataan diagih ikut panjang huruf) dan render dengan `--no-align`.
+5. Potong jalur sari kata asal dari video (`crop=W:716:0:0` → `src.mp4`) supaya tak bertindih dengan sari kata besar kita.
+- Elak frame logo yang brief larang (kad tajuk / end card), semak grid frame setiap 2 s.
+
 ### 4. Pilih momen dan tulis hook
 Satu klip = satu emosi, semua berbeza (brief larang klip berulang). Set lalai 5 emosi:
 **1 big title / kontroversi, 2 kata semangat, 3 lawak, 4 happy, 5 sedih**. Kalau tiada momen sedih sebenar,
@@ -80,6 +90,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
   credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
+- `--outro "TEKS\nBARIS 2"` (atau lajur CSV `outro`) = CTA di tengah skrin 2 s terakhir (`--outro-secs`).
+- **Cold open** (data kita: klip yang buka lembap hilang 65–80% dalam 5 s): render dialog paling panas 2–4 s
+  sebagai baris `_a`, babak penuh sebagai `_b` (hook sama, outro hanya pada `_b`), cantum dengan ffmpeg concat.
+  Contoh `work/hak/render.sh`.
 - Video **review / talking head** (satu orang duduk bercakap, cth. review perfume): pengguna mahu **tanpa jump cut
   dan tanpa zoom** (`--no-tighten --no-zoom`, satu julat berterusan, tiada `skip`) kerana potongan nampak tak natural;
   klip lebih panjang (75–85 s) ok. Perkataan yang Whisper tak jelas: buang dari `source.json` (sari kata kosong),
