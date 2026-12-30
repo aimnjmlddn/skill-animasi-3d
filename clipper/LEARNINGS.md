@@ -54,6 +54,11 @@ Kesimpulan:
   pembukaan yang lembap masalahnya.
 - Cold open + konflik terus: hold 10 s 53–55% (klip review perfume natural: 11–19%).
 - Masa post bukan faktor utama: c10 post pukul 1 pagi MYT dan paling tinggi.
-- Bajet RM2,000 habis dalam ~6 hari; 6 klip tak sempat post. Campaign kadar tinggi: render cepat, post klip
+- **Yang dibayar jauh kurang dari views sebenar.** ClippersFarm kemas kini views setiap ~6 j; kemas kini terakhir
+  25 Dis 9:12 pagi (5,859 + 4,191 views = ~RM27 bersih), lepas tu beku walaupun c10 naik ke 92k. Bajet RM2,000
+  dipercayai habis dalam ~1 hari selepas campaign dibuka (24 Dis), jadi views selepas itu tak dikira.
+  => Untuk campaign baru: masa paling penting. Render dan post dalam beberapa jam pertama, submit terus,
+  supaya klip kumpul views sebelum bajet habis. Klip yang viral lambat = tak dibayar.
+- Bajet habis awal; 6 klip tak sempat post. Campaign kadar tinggi: render cepat, post klip
   paling kuat dalam 24–48 j pertama (3–4 sehari), jangan tunggu.
 - Komen akhirnya ada (8–32), tapi share + save paling tinggi pada c10: dialog "kau duduk rumah aku" = isu yang orang nak kongsi.
