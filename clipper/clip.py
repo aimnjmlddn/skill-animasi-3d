@@ -262,6 +262,98 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
     subs.save(str(path))
 
 
+# ---------------------------------------------------------------- hook emas (PNG tipografi, tanpa kotak)
+HOOK_LEAD_FONT = ("PlayfairDisplay-Italic[wght].ttf", b"Bold Italic")
+HOOK_PUNCH_FONT = ("AbrilFatface-Regular.ttf", None)
+
+
+def _gold_fill(h, top, bot, width):
+    """Gradient emas menegak antara top..bot dengan jalur kilat putih (berkilat)."""
+    from PIL import Image, ImageDraw
+    stops = [(0.0, (255, 250, 205)), (0.28, (255, 225, 95)), (0.40, (255, 255, 240)), (0.48, (255, 208, 50)),
+             (0.78, (232, 150, 10)), (1.0, (165, 92, 0))]
+    g = Image.new("RGB", (width, h)); d = ImageDraw.Draw(g)
+    for yy in range(h):
+        r = min(max((yy - top) / max(bot - top, 1), 0), 1)
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            if a <= r <= b:
+                k = (r - a) / (b - a); col = tuple(int(ca[j] + (cb[j] - ca[j]) * k) for j in range(3)); break
+        d.line([(0, yy), (width, yy)], fill=col)
+    return g
+
+
+def hook_png(text, out, width=OUT_W, max_w=960):
+    """Hook tipografi emas. `text` = 'ayat pembuka | PERKATAAN UTAMA | ayat penutup' (bahagian 2 dan 3 pilihan).
+    Pembuka/penutup: Playfair Display Bold Italic (huruf biasa). Utama: Abril Fatface huruf besar, saiz dimuat
+    penuh lebar. Isi gradient emas berkilat, outline coklat gelap, glow emas dan bayang; latar lutsinar."""
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    parts = [p.strip() for p in text.replace("\\N", " ").split("|")]
+    if len(parts) == 1:  # tiada '|': ayat terakhir jadi perkataan utama
+        t = parts[0]; cut = max(t.rfind(". "), t.rfind("? "), t.rfind(", "))
+        parts = [t[:cut + 1], t[cut + 2:]] if cut > 0 else ["", t]
+    lead, punch = parts[0], parts[1].upper() if len(parts) > 1 else ""
+    tail = parts[2] if len(parts) > 2 else ""
+
+    def font(spec, size):
+        f = ImageFont.truetype(str(FONTS / spec[0]), size)
+        if spec[1]:
+            f.set_variation_by_name(spec[1])
+        return f
+
+    def wrap(t, f, mw):
+        out, cur = [], ""
+        for w in t.split():
+            c = (cur + " " + w).strip()
+            if f.getlength(c) <= mw or not cur:
+                cur = c
+            else:
+                out.append(cur); cur = w
+        return out + ([cur] if cur else [])
+
+    rows = []  # (teks, font, saiz)
+    if lead:
+        f = font(HOOK_LEAD_FONT, 62)
+        rows += [(l, f, 62) for l in wrap(lead, f, max_w - 40)]
+    if punch:  # saiz terbesar yang muat dalam <= 2 baris, imbang
+        for size in range(150, 70, -4):
+            f = font(HOOK_PUNCH_FONT, size); ls = wrap(punch, f, max_w)
+            if len(ls) <= 2 and all(f.getlength(l) <= max_w for l in ls):
+                break
+        rows += [(l, f, size) for l in ls]
+    if tail:
+        f = font(HOOK_LEAD_FONT, 52)
+        rows += [(l, f, 52) for l in wrap(tail, f, max_w - 40)]
+    pad, H = 60, 0
+    lay, prev = [], None
+    for t, f, size in rows:
+        if prev is not None and f is not prev:
+            H += 14  # ruang antara ayat pembuka dan perkataan utama
+        prev = f
+        x0, y0, x1, y1 = f.getbbox(t)
+        lay.append((t, f, size, H, y0, y1)); H += int((y1 - y0) + size * 0.22)
+    H += 2 * pad
+    img = Image.new("RGBA", (width, H), (0, 0, 0, 0))
+    mask = Image.new("L", (width, H), 0); stroke = Image.new("L", (width, H), 0)
+    md, sd = ImageDraw.Draw(mask), ImageDraw.Draw(stroke)
+    fill = Image.new("RGB", (width, H))
+    for t, f, size, y, y0, y1 in lay:
+        x = (width - f.getlength(t)) / 2; yy = pad + y - y0
+        line_mask = Image.new("L", (width, H), 0); ImageDraw.Draw(line_mask).text((x, yy), t, font=f, fill=255)
+        md.text((x, yy), t, font=f, fill=255)
+        sd.text((x, yy), t, font=f, fill=255, stroke_width=max(4, size // 16), stroke_fill=255)
+        fill.paste(_gold_fill(H, pad + y, pad + y + (y1 - y0), width), (0, 0), line_mask)
+    shadow = Image.new("RGBA", (width, H), (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 130), (0, 7), stroke.filter(ImageFilter.GaussianBlur(9)))
+    glow = Image.new("RGBA", (width, H), (255, 184, 0, 0))
+    glow.putalpha(stroke.filter(ImageFilter.GaussianBlur(20)).point(lambda v: int(v * 0.5)))
+    outline = Image.new("RGBA", (width, H), (40, 20, 0, 0)); outline.putalpha(stroke)
+    gold = fill.convert("RGBA"); gold.putalpha(mask)
+    for layer in (shadow, glow, outline, gold):
+        img = Image.alpha_composite(img, layer)
+    img.save(out)
+    return out
+
+
 # ---------------------------------------------------------------- cut
 def keep_ranges(words, dur, max_gap=0.5, pad=0.2, lead=0.25, tail=0.5, keep_gap=None):
     """Julat masa (relatif klip) yang disimpan: jeda antara perkataan > max_gap dipendekkan kepada 2*pad,
