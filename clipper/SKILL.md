@@ -25,6 +25,9 @@ Senaraikan dari brief: kadar bayaran dan **baki bajet**, platform yang dikira, *
 (klip tanpa = ditolak automatik), **perlu credit akaun asal atau tidak**, panjang klip, gaya hook yang dicontohkan, DO / DON'T. Simpan ringkasan dalam
 `work/<projek>/BRIEF.md`. Kalau baki bajet kecil, cepat: post lebih awal lebih penting daripada sempurna.
 
+**Cara buat keputusan (pengguna, 30 Dis 2026):** soalan macam "produk nampak di latar, boleh ke?" jawab sendiri
+dari brief: kalau brief tak larang, teruskan; kalau brief larang, betulkan (crop/potong). Jangan tanya pengguna.
+
 ### 2. Dapatkan video sumber
 - Google Drive: folder `Claude Clipper` = sumber, subfolder `Done Video` = hasil.
   Connector Drive hanya muat turun ≤10 MB. Fail besar: minta pengguna set "Anyone with the link", kemudian
@@ -107,6 +110,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   Guna `--focus-x 0.88` (pusat-x tetap orang utama, 0..1; lajur CSV `focus`) dengan `--fit 4:5 --no-zoom`;
   pilih x supaya produk/jenama di meja tak masuk frame kalau brief larang fokus produk. `gap` 0.6 = jeda dibuang
   tapi masih ada nafas (brief minta buang senyap, pengguna mahu nampak natural).
+- **Hook emas tipografi (lalai pengguna, 30 Dis 2026)**: tanpa kotak, `clip.hook_png("ayat pembuka | PERKATAAN UTAMA | penutup", out)`:
+  Playfair Display Bold Italic untuk ayat pembuka, Abril Fatface besar untuk perkataan utama, gradient emas berkilat
+  + outline gelap + glow. Render bahagian tanpa hook, kemudian overlay PNG pada y=240, 3.5 s, fade
+  (`work/ingky/finalize_gold.sh`, hook dalam `hooks_gold.csv`). Pengguna tolak Anton biasa ("bukan typography").
 - `--outro "TEKS\nBARIS 2"` (atau lajur CSV `outro`) = CTA di tengah skrin 2 s terakhir (`--outro-secs`).
 - **Cold open** (data kita: klip yang buka lembap hilang 65–80% dalam 5 s): render dialog paling panas 2–4 s
   sebagai baris `_a`, babak penuh sebagai `_b` (hook sama, outro hanya pada `_b`), cantum dengan ffmpeg concat.
