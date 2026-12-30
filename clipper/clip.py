@@ -460,7 +460,9 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
         rng = nr
     words_new, new_dur = remap(words, rng)
     shots = None
-    if podcast:
+    if podcast and podcast.get("fixed"):  # split tetap: host (B) atas, tetamu (A) bawah, tiada tukar shot
+        shots = [(0.0, new_dur, "sB")]
+    elif podcast:
         y = np.frombuffer(pcm, dtype=np.float32)
         labels = ((speaker_labels_ref(src, words, start, y, podcast["ref"]) if podcast.get("ref")
                    else speaker_labels(y, words)) if words else [])
@@ -561,7 +563,7 @@ def parse_podcast(a):
         return None
     pa, pb = a.podcast.split(";")
     return {"a": tuple(map(float, pa.split(","))), "b": tuple(map(float, pb.split(","))),
-            "panel_h": a.panel_h, "panel_h_b": a.panel_h_b,
+            "panel_h": a.panel_h, "panel_h_b": a.panel_h_b, "fixed": a.split_fixed,
             "ref": {k: [tuple(map(float, r.split("-"))) for r in v.split(",")]
                     for k, v in (x.split(":") for x in a.speaker_ref.split(";"))} if a.speaker_ref else None}
 
@@ -601,6 +603,8 @@ def main():
         c.add_argument("--focus-x", type=float, help="crop tetap pada pusat-x ini (0..1), ganti face tracking; cth. 0.88 untuk orang di kanan wide shot (lajur CSV 'focus')")
         c.add_argument("--podcast", help="layout podcast: 'AX,AY;BX,BY' = pusat muka penutur utama A dan pihak lain B "
                        "(piksel sumber). Close-up penuh A, split atas-bawah bila B bercakap, tukar ikut pic suara")
+        c.add_argument("--split-fixed", action="store_true", help="layout podcast: split tetap sepanjang klip "
+                       "(B/host atas, A/tetamu bawah), tanpa tukar shot. Pilihan lalai pengguna")
         c.add_argument("--speaker-ref", help="contoh suara untuk kesan siapa bercakap: 'A:362-379,403-427;B:726.7-745' "
                        "(saat sumber; A = penutur utama). Tanpa ini guna pic suara")
         c.add_argument("--panel-h", type=float, default=0.6, help="tinggi crop panel split (pecahan tinggi sumber)")

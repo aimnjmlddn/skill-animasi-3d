@@ -90,7 +90,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
   credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
-- **Layout podcast (reference pengguna, Dis 2026: klip "Sembang Ohh Yeahh")**: close-up penuh 9:16 pada penutur
+- **Podcast lalai pengguna (30 Dis 2026): split tetap, host atas, tetamu bawah, tiada tukar shot.**
+  `--podcast "AX,AY;BX,BY" --split-fixed --panel-h-b 0.6 --words-per-line 2 --no-zoom` (A = tetamu, B = host).
+  Pengguna: "stay macam tu je pun okay instead of tukar tukar". Gaya tukar shot di bawah hanya bila diminta.
+- **Layout podcast tukar shot (reference pengguna, Dis 2026: klip "Sembang Ohh Yeahh")**: close-up penuh 9:16 pada penutur
   utama, split atas-bawah (atas = yang bercakap, bawah = yang mendengar) bila pihak lain bercakap, monolog panjang
   diselang close-up 5 s / split 3 s, sari kata 2 perkataan di sambungan tengah (y=960) atau y=1200 pada close-up.
   `--podcast "AX,AY;BX,BY"` (pusat muka A = penutur utama, B = host/kumpulan host, piksel sumber; ambil dari frame
