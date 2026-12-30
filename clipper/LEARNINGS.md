@@ -35,3 +35,23 @@ Kesimpulan:
 - Pengajaran: saat 0–2 mesti ada punchline yang DISEBUT, bukan ayat pengenalan. Untuk gaya natural, cuba "cold open":
   2–4 s punchline diletak di depan, kemudian segmen penuh tanpa cut. Pendek (30–40 s) lebih baik dari 80–96 s.
 - 0 komen pada 12 video: soalan dalam caption tak cukup. Cuba pin komen sendiri dengan soalan pilihan A/B.
+
+## 2026-12 · HAK: Tuntut Atau Tunduk (filem, #FilemHak, RM3/1k), data 30 Dis
+Gaya: OCR sari kata filem → sari kata besar, fit 1:1, cold open (dialog panas 2–4 s di depan), hook petikan dialog,
+CTA penutup 2 s. 4 daripada 10 klip dipost.
+
+| Klip | Cold open | Post (MYT) | Views | Hold 1/3/5/10 s | Tonton ÷ panjang | Habis | Like | Komen | Share | Save | Follow |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| c10 kau ingat kau siapa (66 s) | ya | 25 Dis 01:12 | **91,998** | 87/73/65/55% | 59% | 40.6% | 4,771 | 32 | 371 | 370 | +72 |
+| c03 macam mana nak selesaikan (66 s) | ya | 25 Dis 11:55 | 31,065 | 86/69/60/53% | 58% | 41.4% | 917 | 11 | 46 | 100 | +31 |
+| c01 duit tetap duit (51 s) | ya | 24 Dis 23:25 | 13,037 | 85/66/58/45% | 49% | 31.9% | 412 | 8 | 75 | 43 | +6 |
+| c06 tutup dosa (31 s) | tidak | 27 Dis 16:25 | 1,980 | 82/62/55/45% | 53% | 33.3% | 58 | 0 | 2 | 3 | +1 |
+
+Kesimpulan:
+- Filem dengan konflik sosial (tempatan vs pendatang, rasuah) = 10–100x lebih views daripada klip perfume (200–1,000).
+  Jumlah 4 klip: 138k views (~RM414 kasar, ~RM373 bersih).
+- Klip 66 s boleh viral kalau retention tinggi: tonton ÷ panjang 58–59% dan habis tonton ~41%. Panjang bukan masalah,
+  pembukaan yang lembap masalahnya.
+- Cold open + konflik terus: hold 10 s 53–55% (klip review perfume natural: 11–19%).
+- Masa post bukan faktor utama: c10 post pukul 1 pagi MYT dan paling tinggi.
+- Komen akhirnya ada (8–32), tapi share + save paling tinggi pada c10: dialog "kau duduk rumah aku" = isu yang orang nak kongsi.
