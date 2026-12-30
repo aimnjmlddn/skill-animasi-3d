@@ -282,7 +282,7 @@ def _gold_fill(h, top, bot, width):
     return g
 
 
-def hook_png(text, out, width=OUT_W, max_w=960):
+def hook_png(text, out, width=OUT_W, max_w=700, lead_size=50, punch_max=110):
     """Hook tipografi emas. `text` = 'ayat pembuka | PERKATAAN UTAMA | ayat penutup' (bahagian 2 dan 3 pilihan).
     Pembuka/penutup: Playfair Display Bold Italic (huruf biasa). Utama: Abril Fatface huruf besar, saiz dimuat
     penuh lebar. Isi gradient emas berkilat, outline coklat gelap, glow emas dan bayang; latar lutsinar."""
@@ -312,17 +312,17 @@ def hook_png(text, out, width=OUT_W, max_w=960):
 
     rows = []  # (teks, font, saiz)
     if lead:
-        f = font(HOOK_LEAD_FONT, 62)
-        rows += [(l, f, 62) for l in wrap(lead, f, max_w - 40)]
+        f = font(HOOK_LEAD_FONT, lead_size)
+        rows += [(l, f, lead_size) for l in wrap(lead, f, max_w)]
     if punch:  # saiz terbesar yang muat dalam <= 2 baris, imbang
-        for size in range(150, 70, -4):
+        for size in range(punch_max, 56, -4):
             f = font(HOOK_PUNCH_FONT, size); ls = wrap(punch, f, max_w)
             if len(ls) <= 2 and all(f.getlength(l) <= max_w for l in ls):
                 break
         rows += [(l, f, size) for l in ls]
     if tail:
-        f = font(HOOK_LEAD_FONT, 52)
-        rows += [(l, f, 52) for l in wrap(tail, f, max_w - 40)]
+        f = font(HOOK_LEAD_FONT, int(lead_size * 0.85))
+        rows += [(l, f, int(lead_size * 0.85)) for l in wrap(tail, f, max_w)]
     pad, H = 60, 0
     lay, prev = [], None
     for t, f, size in rows:

@@ -111,7 +111,7 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   pilih x supaya produk/jenama di meja tak masuk frame kalau brief larang fokus produk. `gap` 0.6 = jeda dibuang
   tapi masih ada nafas (brief minta buang senyap, pengguna mahu nampak natural).
 - **Hook emas tipografi (lalai pengguna, 30 Dis 2026)**: tanpa kotak, `clip.hook_png("ayat pembuka | PERKATAAN UTAMA | penutup", out)`:
-  Playfair Display Bold Italic untuk ayat pembuka, Abril Fatface besar untuk perkataan utama, gradient emas berkilat
+  Playfair Display Bold Italic untuk ayat pembuka, Abril Fatface untuk perkataan utama (maks 110 px, pembuka 50 px, lebar teks <=700 px supaya x 180–900: zon selamat), gradient emas berkilat
   + outline gelap + glow. Render bahagian tanpa hook, kemudian overlay PNG pada y=240, 3.5 s, fade
   (`work/ingky/finalize_gold.sh`, hook dalam `hooks_gold.csv`). Pengguna tolak Anton biasa ("bukan typography").
 - `--outro "TEKS\nBARIS 2"` (atau lajur CSV `outro`) = CTA di tengah skrin 2 s terakhir (`--outro-secs`).
