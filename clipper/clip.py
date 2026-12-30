@@ -212,7 +212,7 @@ def crop_expr(track, src_w, src_h, max_speed=0.35, aspect=9 / 16):
 
 # ---------------------------------------------------------------- captions (ASS karaoke)
 def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None, credit=None, total=None,
-              outro=None, outro_secs=2.0):
+              outro=None, outro_secs=2.0, cap_y=None):
     import pysubs2
     subs = pysubs2.SSAFile()
     subs.info["PlayResX"], subs.info["PlayResY"] = str(OUT_W), str(OUT_H)
@@ -246,7 +246,7 @@ def write_ass(words, path, words_per_line=3, style="yellow", hook=None, dur=None
             txt = " ".join((f"{{\\c{hex_hi}\\fscx110\\fscy110}}{g['word'].upper()}{{\\r}}" if k == j else g["word"].upper())
                            for k, g in enumerate(grp))
             subs.append(pysubs2.SSAEvent(start=int(round(w["start"] * 1000)), end=int(round(max(end, w["start"] + 0.05) * 1000)),
-                                         text=f"{{\\pos(540,{CAP_Y})}}" + txt, style="Cap"))
+                                         text=f"{{\\pos(540,{cap_y(grp[0]['start']) if cap_y else CAP_Y})}}" + txt, style="Cap"))
     if hook:
         subs.append(pysubs2.SSAEvent(start=0, end=int((dur or 3) * 1000), text=hook.replace("\\n", r"\N"), style="Hook"))
     if outro:  # teks penutup (CTA) di tengah skrin pada saat-saat akhir
@@ -303,17 +303,147 @@ def zoom_expr(change_pts, z=1.06):
     return e
 
 
+
+# ---------------------------------------------------------------- layout podcast (gaya close-up + split screen)
+def speaker_labels(pcm, words, sr=16000):
+    """Label setiap perkataan 'A' (penutur utama, paling banyak bercakap) atau 'B' ikut pic suara (pYIN),
+    dua kelompok log-f0 (2-means), dilicinkan dengan median tetingkap ~1.2 s. Sesuai bila dua pihak beza pic
+    (cth. doktor lelaki vs host perempuan)."""
+    import librosa
+    f0, _, _ = librosa.pyin(pcm, fmin=70, fmax=400, sr=sr, frame_length=1024, hop_length=160)
+    raw = []
+    for w in words:
+        seg = f0[int(w["start"] * 100):int(w["end"] * 100) + 1]
+        seg = seg[~np.isnan(seg)]
+        raw.append(float(np.median(seg)) if len(seg) else np.nan)
+    v = np.log(np.array([x for x in raw if not np.isnan(x)]) if any(not np.isnan(x) for x in raw) else np.array([np.log(120)]))
+    lo, hi = np.percentile(v, 20), np.percentile(v, 80)
+    for _ in range(20):
+        thr = (lo + hi) / 2
+        a, b = v[v < thr], v[v >= thr]
+        if len(a) == 0 or len(b) == 0:
+            break
+        lo, hi = a.mean(), b.mean()
+    thr = (lo + hi) / 2
+    sm = []
+    for i, w in enumerate(words):  # median log-f0 perkataan sekitar +-0.6 s
+        win = [np.log(raw[j]) for j in range(len(words))
+               if abs(words[j]["start"] - w["start"]) <= 0.6 and not np.isnan(raw[j])]
+        sm.append(np.median(win) >= thr if win else None)
+    for i in range(len(sm)):  # tiada pic: ikut perkataan sebelumnya
+        if sm[i] is None:
+            sm[i] = sm[i - 1] if i else False
+    dur_hi = sum(w["end"] - w["start"] for w, h in zip(words, sm) if h)
+    dur_lo = sum(w["end"] - w["start"] for w, h in zip(words, sm) if not h)
+    main_hi = dur_hi > dur_lo
+    return ["A" if h == main_hi else "B" for h in sm]
+
+
+_SPK_CACHE = {}
+
+
+def speaker_labels_ref(src, words, start, pcm, ref, sr=16000):
+    """Label 'A'/'B' setiap perkataan dengan model suara (MFCC + GMM) yang dilatih pada julat sumber yang
+    diketahui siapa bercakap, cth. ref = {"A": [(362, 379)], "B": [(726.7, 745)]}. Lebih tepat daripada pic
+    (penutur yang tiru suara watak dalam cerita tak tersalah label)."""
+    import librosa
+    from sklearn.mixture import GaussianMixture
+
+    def feats(y):
+        return librosa.feature.mfcc(y=y, sr=sr, n_mfcc=20, hop_length=160, n_fft=400)[1:].T
+
+    key = (str(src), repr(ref))
+    if key not in _SPK_CACHE:
+        def grab(a, b):
+            return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", str(src),
+                                                 "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                                                check=True, capture_output=True).stdout, dtype=np.float32)
+        F = {k: np.vstack([feats(grab(a, b)) for a, b in rs]) for k, rs in ref.items()}
+        allf = np.vstack(list(F.values())); mu, sd = allf.mean(0), allf.std(0) + 1e-6
+        gm = {k: GaussianMixture(16, covariance_type="diag", random_state=0).fit((X - mu) / sd) for k, X in F.items()}
+        _SPK_CACHE[key] = (mu, sd, gm)
+    mu, sd, gm = _SPK_CACHE[key]
+    X = (feats(pcm) - mu) / sd
+    diff = gm["A"].score_samples(X) - gm["B"].score_samples(X)
+    return ["A" if (diff[int(w["start"] * 100):int(w["end"] * 100) + 1].mean() if int(w["end"] * 100) + 1 > int(w["start"] * 100) else 1) > 0
+            else "B" for w in words]
+
+
+def plan_shots(words, labels, total, min_shot=1.2, mono_full=5.0, mono_split=3.0, blip=0.7):
+    """Senarai (t0, t1, jenis): 'full' = close-up penuh A; 'sA' = split A atas, B bawah (B mendengar);
+    'sB' = split B atas (B bercakap), A bawah. Sampukan B pendek (< blip s, cth. "okay") tak tukar shot.
+    Bahagian A diselang full ~5 s / sA ~3 s (dipotong pada hujung perkataan) supaya ada gerak."""
+    if not words:
+        return [(0.0, total, "full")]
+    runs = []
+    for w, l in zip(words, labels):
+        if runs and runs[-1][2] == l:
+            runs[-1][1] = w["end"]
+        else:
+            runs.append([w["start"], w["end"], l])
+    for r in runs:  # sampukan pendek dianggap A
+        if r[2] == "B" and r[1] - r[0] < blip:
+            r[2] = "A"
+    m = []
+    for r in runs:
+        if m and m[-1][2] == r[2]:
+            m[-1][1] = r[1]
+        else:
+            m.append(list(r))
+    bounds = [0.0] + [(r[1] + n[0]) / 2 for r, n in zip(m, m[1:])] + [total]
+    ends = [w["end"] for w in words]
+    shots, kind = [], "full"
+    for r, a, b in zip(m, bounds, bounds[1:]):
+        if r[2] == "B":
+            shots.append([a, b, "sB"]); kind = "full"; continue
+        t = a
+        while t < b:
+            tgt = t + (mono_full if kind == "full" else mono_split)
+            if tgt >= b - min_shot:
+                shots.append([t, b, kind]); break
+            cut = min((e for e in ends if t + min_shot < e < b - min_shot), key=lambda e: abs(e - tgt), default=tgt)
+            shots.append([t, cut, kind]); t = cut
+            kind = "sA" if kind == "full" else "full"
+    merged = []
+    for sh in shots:  # gabung shot sama jenis / terlalu pendek
+        if merged and (sh[2] == merged[-1][2] or sh[1] - sh[0] < min_shot):
+            merged[-1][1] = sh[1]
+        elif merged and merged[-1][1] - merged[-1][0] < min_shot and len(merged) == 1:
+            merged[-1] = [merged[-1][0], sh[1], sh[2]]  # shot pertama terlalu pendek: ikut shot seterusnya
+        else:
+            merged.append(sh)
+    if merged[0][2] == "sA":  # buka dengan close-up (hook di atas)
+        merged[0][2] = "full"
+    return [tuple(x) for x in merged]
+
+
+def podcast_crops(src_w, src_h, a_xy, b_xy, panel_h=0.6, panel_h_b=None):
+    """Kotak crop (w, h, x, y) untuk close-up penuh A (9:16) dan panel split 9:8 untuk A dan B."""
+    def box(cx, cy, h, aspect, face_at):
+        h = int(min(h, src_h)) // 2 * 2
+        w = int(min(h * aspect, src_w)) // 2 * 2
+        x = int(min(max(cx - w / 2, 0), src_w - w))
+        y = int(min(max(cy - face_at * h, 0), src_h - h))
+        return w, h, x, y
+    full = box(a_xy[0], a_xy[1], src_h * 0.95, 9 / 16, 0.30)
+    pa = box(a_xy[0], a_xy[1], src_h * panel_h, 9 / 8, 0.33)
+    pb = box(b_xy[0], b_xy[1], src_h * (panel_h_b or panel_h), 9 / 8, 0.33)
+    return full, pa, pb
+
+
 def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0,
             align=True, tighten=True, zoom=True, keep_gap=None, skip=(), fit=0.8, credit=None,
-            outro=None, outro_secs=2.0, focus_x=None):
+            outro=None, outro_secs=2.0, focus_x=None, podcast=None):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
-    words = load_words(src, start, end) if (captions or tighten) else []
-    if words and align:  # jajarkan semula masa perkataan pada audio klip (forced alignment)
-        from align import align_words
+    words = load_words(src, start, end) if (captions or tighten or podcast) else []
+    pcm = None
+    if words and (align or podcast):
         pcm = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src), "-t", f"{dur:.3f}",
                               "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+    if words and align:  # jajarkan semula masa perkataan pada audio klip (forced alignment)
+        from align import align_words
         words = align_words(np.frombuffer(pcm, dtype=np.float32), words)
     skip_rel = [(a - start, b - start) for a, b in skip]
     if skip_rel:  # buang perkataan dalam julat skip
@@ -329,11 +459,20 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
                 if b < y: nr.append((b, y))
         rng = nr
     words_new, new_dur = remap(words, rng)
+    shots = None
+    if podcast:
+        y = np.frombuffer(pcm, dtype=np.float32)
+        labels = ((speaker_labels_ref(src, words, start, y, podcast["ref"]) if podcast.get("ref")
+                   else speaker_labels(y, words)) if words else [])
+        shots = plan_shots(words_new, labels, new_dur)
+        print("shot:", " ".join(f"{k}@{a:.1f}" for a, b, k in shots), file=sys.stderr)
     print(f"tempoh: {dur:.1f}s -> {new_dur:.1f}s ({len(rng) - 1} jeda dibuang)", file=sys.stderr)
     vf, af = [], []
     # fit: nisbah lebar/tinggi kawasan yang diambil dari video sumber. 9/16 = penuh skrin (paling zoom);
     # 0.8 (4:5) = lebih luas, ruang atas/bawah diisi latar kabur daripada video yang sama.
     fit = max(fit, 9 / 16)
+    if podcast:
+        reframe = False; zoom = False
     if reframe and src_w / src_h > fit + 0.01:
         track = [(0.0, focus_x), (end - start, focus_x)] if focus_x is not None else face_track(src, start, end)
         cw, expr = crop_expr(track, src_w, src_h, aspect=fit)
@@ -342,7 +481,22 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
         sel = "+".join(f"between(t,{x:.3f},{y:.3f})" for x, y in rng)
         vf.append(f"select='{sel}',setpts=N/FRAME_RATE/TB")
         af.append(f"aselect='{sel}',asetpts=N/SR/TB")
-    if fit > 9 / 16 + 0.01:
+    if podcast:
+        (fw, fh, fx, fy), (aw, ah, ax, ay), (bw, bh, bx, by) = podcast_crops(
+            src_w, src_h, podcast["a"], podcast["b"], podcast.get("panel_h", 0.6), podcast.get("panel_h_b"))
+        hh = OUT_H // 2
+        g = (f"split=3[s1][s2][s3];[s1]crop={fw}:{fh}:{fx}:{fy},scale={OUT_W}:{OUT_H}[full];"
+             f"[s2]crop={aw}:{ah}:{ax}:{ay},scale={OUT_W}:{hh},split[pa1][pa2];"
+             f"[s3]crop={bw}:{bh}:{bx}:{by},scale={OUT_W}:{hh},split[pb1][pb2];"
+             f"[pa1][pb1]vstack[sA];[pb2][pa2]vstack[sB];[full]")
+        for i, kind in enumerate(("sA", "sB")):
+            en = "+".join(f"between(t,{a:.3f},{b - 0.001:.3f})" for a, b, k in shots if k == kind)
+            # label yang tak diguna mesti dibuang (nullsink) supaya graf ffmpeg sah
+            g = (g + f"[{kind}]overlay=enable='{en}'[o{i}];[o{i}]") if en else \
+                g.replace(f"vstack[{kind}];", f"vstack,nullsink;")
+        g += "setsar=1"
+        vf.append(g)
+    elif fit > 9 / 16 + 0.01:
         vf.append(f"split[a][b];[a]scale={OUT_W // 4}:{OUT_H // 4}:force_original_aspect_ratio=increase,crop={OUT_W // 4}:{OUT_H // 4},"
                   f"gblur=sigma=10,eq=brightness=-0.12,scale={OUT_W}:{OUT_H}[bg];[b]scale={OUT_W}:-2[fg];"
                   f"[bg][fg]overlay=(W-w)/2:min((H-h)/2+{VIDEO_SHIFT}\\,H-h),setsar=1")
@@ -362,8 +516,15 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
     af.append("loudnorm=I=-14:TP=-1.5:LRA=11")
     with tempfile.TemporaryDirectory() as td:
         if (captions and words_new) or hook or credit or outro:
+            cy = None
+            if shots:  # sari kata di sambungan split (tengah), atau bawah dada pada close-up
+                def cy(t):
+                    for a, b, k in shots:
+                        if a <= t < b:
+                            return OUT_H // 2 if k != "full" else 1200
+                    return 1200
             write_ass(words_new if captions else [], Path(td) / "cap.ass", wpl, style, hook,
-                      new_dur if hook_secs <= 0 else min(hook_secs, new_dur), credit, new_dur, outro, outro_secs)
+                      new_dur if hook_secs <= 0 else min(hook_secs, new_dur), credit, new_dur, outro, outro_secs, cy)
             for ttf in FONTS.glob("*.ttf"):
                 shutil.copy(ttf, td)
             # laluan relatif (ffmpeg jalan dalam td): elak masalah "C:" dalam filter di Windows
@@ -378,7 +539,8 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 def cmd_cut(a):
     cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
             align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom, fit=parse_fit(a.fit),
-            hook_secs=a.hook_secs, credit=a.credit, outro=a.outro, outro_secs=a.outro_secs, focus_x=a.focus_x)
+            hook_secs=a.hook_secs, credit=a.credit, outro=a.outro, outro_secs=a.outro_secs, focus_x=a.focus_x,
+            podcast=parse_podcast(a))
 
 
 def cmd_batch(a):
@@ -390,8 +552,18 @@ def cmd_batch(a):
                     align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom,
                     keep_gap=float(row["gap"]) if row.get("gap") else None, fit=parse_fit(a.fit),
                     hook_secs=a.hook_secs, credit=a.credit, outro=row.get("outro") or a.outro, outro_secs=a.outro_secs,
-                    focus_x=float(row["focus"]) if row.get("focus") else a.focus_x,
+                    focus_x=float(row["focus"]) if row.get("focus") else a.focus_x, podcast=parse_podcast(a),
                     skip=[tuple(map(float, r.split("-"))) for r in (row.get("skip") or "").split(";") if r.strip()])
+
+
+def parse_podcast(a):
+    if not getattr(a, "podcast", None):
+        return None
+    pa, pb = a.podcast.split(";")
+    return {"a": tuple(map(float, pa.split(","))), "b": tuple(map(float, pb.split(","))),
+            "panel_h": a.panel_h, "panel_h_b": a.panel_h_b,
+            "ref": {k: [tuple(map(float, r.split("-"))) for r in v.split(",")]
+                    for k, v in (x.split(":") for x in a.speaker_ref.split(";"))} if a.speaker_ref else None}
 
 
 def parse_fit(v):
@@ -427,6 +599,12 @@ def main():
         c.add_argument("--outro", help="teks CTA penutup di tengah skrin pada saat akhir (lajur CSV 'outro' mengatasi ini)")
         c.add_argument("--outro-secs", type=float, default=2.0, help="berapa saat teks penutup dipapar")
         c.add_argument("--focus-x", type=float, help="crop tetap pada pusat-x ini (0..1), ganti face tracking; cth. 0.88 untuk orang di kanan wide shot (lajur CSV 'focus')")
+        c.add_argument("--podcast", help="layout podcast: 'AX,AY;BX,BY' = pusat muka penutur utama A dan pihak lain B "
+                       "(piksel sumber). Close-up penuh A, split atas-bawah bila B bercakap, tukar ikut pic suara")
+        c.add_argument("--speaker-ref", help="contoh suara untuk kesan siapa bercakap: 'A:362-379,403-427;B:726.7-745' "
+                       "(saat sumber; A = penutur utama). Tanpa ini guna pic suara")
+        c.add_argument("--panel-h", type=float, default=0.6, help="tinggi crop panel split (pecahan tinggi sumber)")
+        c.add_argument("--panel-h-b", type=float, default=None, help="tinggi crop panel B (lalai = --panel-h)")
         c.add_argument("--credit", help="teks kredit akaun asal di bawah skrin, kekal sepanjang klip (cth. 'FULL VLOG: YOUTUBE @NAMA')")
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)

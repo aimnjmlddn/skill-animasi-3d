@@ -90,6 +90,16 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
   credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
+- **Layout podcast (reference pengguna, Dis 2026: klip "Sembang Ohh Yeahh")**: close-up penuh 9:16 pada penutur
+  utama, split atas-bawah (atas = yang bercakap, bawah = yang mendengar) bila pihak lain bercakap, monolog panjang
+  diselang close-up 5 s / split 3 s, sari kata 2 perkataan di sambungan tengah (y=960) atau y=1200 pada close-up.
+  `--podcast "AX,AY;BX,BY"` (pusat muka A = penutur utama, B = host/kumpulan host, piksel sumber; ambil dari frame
+  dengan `drawgrid`) `--panel-h-b 0.6 --words-per-line 2 --no-zoom`. Siapa bercakap: **guna `--speaker-ref "A:362-379,403-427;B:726.7-745"`**
+  (julat sumber yang pasti A / B bercakap, ambil dari transkrip, 3–4 julat setiap pihak, jumlah 30 s+): model suara
+  MFCC + GMM, tepat walaupun penutur tiru suara watak. Tanpa ref guna pic suara (pYIN): tersalah bila penutur
+  bercerita dengan suara watak (cuba pada Dr Ingky: separuh c04 terbalik). Sampukan pendek B (<0.7 s, "okay") tak tukar shot.
+  Hook: render bahagian tanpa hook, kemudian bakar hook 3.5 s pertama masa cantum (`work/ingky/render_pod.sh`),
+  sebab hook atas kotak menutup muka dalam split.
 - **Podcast satu wide shot, ramai orang** (cth. Dr Ingky, Chic Code): face tracking boleh lompat ke host.
   Guna `--focus-x 0.88` (pusat-x tetap orang utama, 0..1; lajur CSV `focus`) dengan `--fit 4:5 --no-zoom`;
   pilih x supaya produk/jenama di meja tak masuk frame kalau brief larang fokus produk. `gap` 0.6 = jeda dibuang
