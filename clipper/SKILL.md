@@ -90,6 +90,10 @@ hook kotak putih teks hitam di atas, -14 LUFS. `--fit 9:16` = penuh/zoom (penggu
   (cth. "make sure the video clearly shows the original account"). Lalai: TIADA credit. Pengguna: "bukan semua perlukan
   credit, depends pada campaign". Semak brief setiap kali; kalau tak jelas, tanya pengguna.
 - Dua orang bercakap / kamera ikut orang lain: `--fit 1:1` supaya kedua-dua masuk frame.
+- **Podcast satu wide shot, ramai orang** (cth. Dr Ingky, Chic Code): face tracking boleh lompat ke host.
+  Guna `--focus-x 0.88` (pusat-x tetap orang utama, 0..1; lajur CSV `focus`) dengan `--fit 4:5 --no-zoom`;
+  pilih x supaya produk/jenama di meja tak masuk frame kalau brief larang fokus produk. `gap` 0.6 = jeda dibuang
+  tapi masih ada nafas (brief minta buang senyap, pengguna mahu nampak natural).
 - `--outro "TEKS\nBARIS 2"` (atau lajur CSV `outro`) = CTA di tengah skrin 2 s terakhir (`--outro-secs`).
 - **Cold open** (data kita: klip yang buka lembap hilang 65–80% dalam 5 s): render dialog paling panas 2–4 s
   sebagai baris `_a`, babak penuh sebagai `_b` (hook sama, outro hanya pada `_b`), cantum dengan ffmpeg concat.

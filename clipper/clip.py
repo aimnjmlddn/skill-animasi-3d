@@ -305,7 +305,7 @@ def zoom_expr(change_pts, z=1.06):
 
 def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3, style="yellow", hook_secs=3.0,
             align=True, tighten=True, zoom=True, keep_gap=None, skip=(), fit=0.8, credit=None,
-            outro=None, outro_secs=2.0):
+            outro=None, outro_secs=2.0, focus_x=None):
     src_w, src_h, fps, _ = probe(src)
     dur = end - start
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True)
@@ -335,7 +335,8 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
     # 0.8 (4:5) = lebih luas, ruang atas/bawah diisi latar kabur daripada video yang sama.
     fit = max(fit, 9 / 16)
     if reframe and src_w / src_h > fit + 0.01:
-        cw, expr = crop_expr(face_track(src, start, end), src_w, src_h, aspect=fit)
+        track = [(0.0, focus_x), (end - start, focus_x)] if focus_x is not None else face_track(src, start, end)
+        cw, expr = crop_expr(track, src_w, src_h, aspect=fit)
         vf.append(f"crop={cw}:{src_h}:'{expr}':0")
     if rng != [(0.0, dur)]:
         sel = "+".join(f"between(t,{x:.3f},{y:.3f})" for x, y in rng)
@@ -377,7 +378,7 @@ def cut_one(src, start, end, out, reframe=True, captions=True, hook=None, wpl=3,
 def cmd_cut(a):
     cut_one(a.input, a.start, a.end, a.out, not a.no_reframe, not a.no_captions, a.hook, a.words_per_line, a.style,
             align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom, fit=parse_fit(a.fit),
-            hook_secs=a.hook_secs, credit=a.credit, outro=a.outro, outro_secs=a.outro_secs)
+            hook_secs=a.hook_secs, credit=a.credit, outro=a.outro, outro_secs=a.outro_secs, focus_x=a.focus_x)
 
 
 def cmd_batch(a):
@@ -389,6 +390,7 @@ def cmd_batch(a):
                     align=not a.no_align, tighten=not a.no_tighten, zoom=not a.no_zoom,
                     keep_gap=float(row["gap"]) if row.get("gap") else None, fit=parse_fit(a.fit),
                     hook_secs=a.hook_secs, credit=a.credit, outro=row.get("outro") or a.outro, outro_secs=a.outro_secs,
+                    focus_x=float(row["focus"]) if row.get("focus") else a.focus_x,
                     skip=[tuple(map(float, r.split("-"))) for r in (row.get("skip") or "").split(";") if r.strip()])
 
 
@@ -424,6 +426,7 @@ def main():
         c.add_argument("--hook-secs", type=float, default=3.0, help="berapa saat hook di skrin (0 = sepanjang klip)")
         c.add_argument("--outro", help="teks CTA penutup di tengah skrin pada saat akhir (lajur CSV 'outro' mengatasi ini)")
         c.add_argument("--outro-secs", type=float, default=2.0, help="berapa saat teks penutup dipapar")
+        c.add_argument("--focus-x", type=float, help="crop tetap pada pusat-x ini (0..1), ganti face tracking; cth. 0.88 untuk orang di kanan wide shot (lajur CSV 'focus')")
         c.add_argument("--credit", help="teks kredit akaun asal di bawah skrin, kekal sepanjang klip (cth. 'FULL VLOG: YOUTUBE @NAMA')")
         c.set_defaults(fn=fn)
     a = p.parse_args(); a.fn(a)
