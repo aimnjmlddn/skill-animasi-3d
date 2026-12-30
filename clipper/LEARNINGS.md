@@ -54,4 +54,6 @@ Kesimpulan:
   pembukaan yang lembap masalahnya.
 - Cold open + konflik terus: hold 10 s 53–55% (klip review perfume natural: 11–19%).
 - Masa post bukan faktor utama: c10 post pukul 1 pagi MYT dan paling tinggi.
+- Bajet RM2,000 habis dalam ~6 hari; 6 klip tak sempat post. Campaign kadar tinggi: render cepat, post klip
+  paling kuat dalam 24–48 j pertama (3–4 sehari), jangan tunggu.
 - Komen akhirnya ada (8–32), tapi share + save paling tinggi pada c10: dialog "kau duduk rumah aku" = isu yang orang nak kongsi.
